@@ -1,0 +1,35 @@
+spring:
+  main:
+    web-application-type: none
+    banner-mode: "off"
+  application:
+    name: novel-wiki
+  thymeleaf:
+    # 模板在项目 templates/ 下，由自定义 TemplateResolver 解析，不走 classpath
+    check-template-location: false
+
+wiki:
+  # 路径均相对工作目录
+  content-dir: content
+  templates-dir: templates
+  static-dir: static
+  dist-dir: dist
+  # 部署前缀：根路径用 "/"，GitHub Pages 项目页用 "/repo-name/"
+  base-url: "/"
+  # 正文是否渲染进 dist（《妖刀记》为在版出版物，默认 false）
+  publish-chapters: false
+  # 校验到 ERROR 级问题即中止构建
+  strict: true
+  ollama:
+    base-url: http://127.0.0.1:11434
+    model: qwen3.8:27b
+    num-ctx: 8192
+    temperature: 0.1
+    num-predict: 2000
+    keep-alive: 20m
+    timeout-seconds: 900
+
+logging:
+  level:
+    root: warn
+    com.novelwiki: info
