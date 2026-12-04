@@ -52,7 +52,8 @@ public class CommandDispatcher implements ApplicationRunner {
             case "import" -> exitCode.set(importCommand.run(args));
             case "check" -> exitCode.set(checkCommand.run(args));
             case "studio" -> {
-                log.info("studio 模式：仅监听 127.0.0.1:8420，不对外暴露");
+                log.info("studio 模式：http://127.0.0.1:8420 （仅回环地址，不对外暴露）");
+                log.info("页面：/ 总览 · /chapters 章节 · /volumes 卷结构 · /graph 关系图 · /settings 模型配置");
             }
             default -> {
                 log.error("未知模式 '{}'，可用: import / check / build / studio（当前支持: {}）",

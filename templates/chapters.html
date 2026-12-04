@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${pageTitle})}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar(${active})}"></header>
+
+<main class="wrap">
+
+    <section class="page-head">
+        <div>
+            <h1>章节</h1>
+            <p class="sub">
+                <span th:text="${chapterCount}">130</span> 折
+                <span class="dot">·</span>
+                <span th:text="${totalWordsText}">0</span> 字
+                <span class="dot">·</span>
+                按 front matter 的 volume / order 排列
+            </p>
+        </div>
+        <input id="chapter-filter" class="input search" type="search" placeholder="筛选折号或折名，如 第一折 / 雪落">
+    </section>
+
+    <div th:if="${error}" class="alert alert-error" th:text="'无法加载章节：' + ${error}"></div>
+
+    <p id="filter-empty" class="empty hidden">没有匹配的折。</p>
+
+    <section class="panel" th:each="v : ${volumes}">
+        <div class="panel-head">
+            <h2 th:text="${v.title}">第一卷</h2>
+            <span class="hint">
+                <span th:text="${v.chapterCount}">26</span> 折
+                <span class="dot">·</span>
+                <span th:text="${v.wordsText}">0</span> 字
+                <span class="dot">·</span>
+                <span th:text="${v.from} + ' – ' + ${v.to}">范围</span>
+            </span>
+        </div>
+        <table class="table chapter-table">
+            <thead>
+            <tr>
+                <th class="c-label">折</th>
+                <th>折名</th>
+                <th class="num">字数</th>
+                <th class="c-open"></th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr class="chapter-row" th:each="c : ${v.chapters}"
+                th:attr="data-title=${c.displayTitle}">
+                <td class="c-label mono" th:text="${c.label}">第一折</td>
+                <td>
+                    <a th:href="@{'/chapters/' + ${c.id}}" th:text="${c.title}">寄魂妖刀四大剑门</a>
+                </td>
+                <td class="num muted" th:text="${c.wordsText}">14,195</td>
+                <td class="c-open">
+                    <a class="link-quiet" th:href="@{'/chapters/' + ${c.id}}" th:text="${c.id}">c0001</a>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+
+</main>
+
+<script th:src="@{/js/studio.js}"></script>
+</body>
+</html>

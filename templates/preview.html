@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${pageTitle})}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar(${active})}"></header>
+
+<main class="wrap">
+
+    <section class="page-head">
+        <div>
+            <h1>预览</h1>
+            <p class="sub">
+                站点产物 <code th:text="${distPath}">dist</code>
+                <span class="dot">·</span>
+                经 <code>/preview/site/</code> 同源代理，不从 http 页面跳 file://
+            </p>
+        </div>
+        <div class="head-actions">
+            <a class="btn" th:href="@{/preview}">刷新</a>
+            <a class="btn btn-primary" th:if="${ready}" th:href="@{/preview/site/}" target="_blank" rel="noopener">新窗口打开</a>
+        </div>
+    </section>
+
+    <th:block th:if="${ready}">
+        <section class="panel">
+            <div class="panel-head">
+                <h2>产物概况</h2>
+                <span class="hint">读取自 dist/index.html 及其同目录</span>
+            </div>
+            <dl class="meta-row">
+                <div><dt>index.html 生成时间</dt><dd th:text="${indexModified}">—</dd></div>
+                <div><dt>文件总数</dt><dd th:text="${fileCount}">0</dd></div>
+                <div><dt>产物体积</dt><dd th:text="${totalSize}">0 B</dd></div>
+                <div><dt>最新文件写入</dt><dd th:text="${newest}">—</dd></div>
+            </dl>
+        </section>
+
+        <section class="panel preview-panel">
+            <div class="panel-head">
+                <h2>渲染结果</h2>
+                <span class="hint">iframe 内是 dist/index.html 的原始产物</span>
+            </div>
+            <iframe class="preview-frame" th:src="@{/preview/site/}" title="站点产物预览" loading="lazy"></iframe>
+            <p class="muted small">
+                产物若使用 <code>/assets/…</code> 这类绝对路径，在 <code>/preview/site/</code> 子路径下会 404。
+                生成时把 <code>wiki.base-url</code> 设为 <code>/preview/site/</code>，或用「新窗口打开」对照根路径部署。
+            </p>
+        </section>
+    </th:block>
+
+    <section class="panel empty-panel" th:if="${!ready}">
+        <h2>dist 里还没有产物</h2>
+        <p>
+            预览直接读 <code th:text="${distPath}">dist</code>，不做实时渲染，所以这里没有可看的东西。
+            还差一步：生成命令尚未实现。
+        </p>
+        <ol class="steps">
+            <li><strong>当前可用</strong><span>import 导入 txt、check 校验、studio 浏览（本控制台）。</span></li>
+            <li><strong>缺 build</strong><span>Render → Write → Emit Graph / Meta 整条生成链（方案 §5 Stage 6–9）还没写。</span></li>
+            <li><strong>生成后</strong><span><code>dist/index.html</code> 一出现，刷新本页即可看到 iframe 预览。</span></li>
+        </ol>
+        <p class="muted">预期命令：<code>java -jar fic-wiki.jar --spring.profiles.active=build --strict</code>（实现前执行会报未知模式）。</p>
+    </section>
+
+</main>
+</body>
+</html>

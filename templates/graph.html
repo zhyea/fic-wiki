@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${pageTitle})}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar(${active})}"></header>
+
+<main class="wrap">
+
+    <section class="page-head">
+        <div>
+            <h1>关系图</h1>
+            <p class="sub">王者荣耀式 ego 图：中心卡 + 环形邻居，点击邻居切换中心</p>
+        </div>
+        <span class="hint">
+            词条 <strong th:text="${#lists.size(entities)}">0</strong> 条
+        </span>
+    </section>
+
+    <div th:if="${!#lists.isEmpty(errors)}" class="alert alert-warn">
+        <strong>有词条解析失败（其余词条仍可用）：</strong>
+        <ul>
+            <li th:each="e : ${errors}" th:text="${e}"></li>
+        </ul>
+    </div>
+
+    <section class="panel empty-panel" th:if="${#lists.isEmpty(entities)}">
+        <h2>还没有词条，关系图暂时是空的</h2>
+        <p>
+            关系图不生成假数据。它读的是
+            <code th:text="${wikiPath}">content/wiki</code> 下的 Markdown 词条，
+            目录当前不存在或为空。要让它长出内容，缺这几步：
+        </p>
+        <ol class="steps">
+            <li>
+                <strong>词条目录</strong>
+                <span><code>content/wiki/characters/{id}.md</code> 等五类目录，front matter 带
+                    <code>id / type / title / faction / relations</code>。</span>
+            </li>
+            <li>
+                <strong>关系词表</strong>
+                <span><code>content/wiki/_types.yml</code> 定义 relationKinds（血亲 / 师徒 / 同门 / 盟友 / 主仆 / 恋慕 / 敌对 / 宿敌）。</span>
+            </li>
+            <li>
+                <strong>出处硬门禁</strong>
+                <span>每条关系带 <code>sourceRefs</code> + <code>quote</code>，构建期做原文字面匹配。</span>
+            </li>
+            <li>
+                <strong>AI 管线</strong>
+                <span>extract / merge 命令（方案 P3）尚未实现，词条需要先由本机 Ollama 产出。</span>
+            </li>
+        </ol>
+        <p class="muted">
+            本页的读取与布局逻辑已经就绪：往上述目录放入符合规范的词条，刷新即可看到环形图，不需要改代码。
+        </p>
+    </section>
+
+    <section class="panel" th:if="${!#lists.isEmpty(entities)}">
+        <div class="panel-head">
+            <h2>词条索引</h2>
+            <span class="hint">按出入度排序</span>
+        </div>
+        <div class="entity-grid">
+            <a class="entity-card" th:each="e : ${entities}" th:href="@{'/graph/' + ${e.id}}">
+                <span class="avatar" th:style="'background:' + ${e.factionColor}" th:text="${e.initial}">林</span>
+                <span class="entity-meta">
+                    <strong th:text="${e.title}">林某</strong>
+                    <em>
+                        <span th:text="${e.typeLabel}">人物</span>
+                        <span class="dot">·</span>
+                        <span th:text="${#strings.isEmpty(e.faction)} ? '未分势力' : ${e.faction}">势力</span>
+                    </em>
+                </span>
+                <span class="degree" th:text="${e.degree} + ' 连接'">3 连接</span>
+            </a>
+        </div>
+    </section>
+
+</main>
+</body>
+</html>

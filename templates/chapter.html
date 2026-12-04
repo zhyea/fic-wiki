@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${pageTitle})}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar(${active})}"></header>
+
+<main class="wrap reader">
+
+    <aside class="reader-side">
+        <div class="side-head">
+            <a class="link-quiet" th:href="@{/chapters}">← 章节列表</a>
+            <strong th:text="${volumeTitle}">第一卷</strong>
+        </div>
+        <ol class="side-list">
+            <li th:each="s : ${siblings}" th:classappend="${s.id == chapter.id} ? 'on'">
+                <a th:href="@{'/chapters/' + ${s.id}}">
+                    <span class="mono" th:text="${s.label}">第一折</span>
+                    <span th:text="${s.title}">折名</span>
+                </a>
+            </li>
+        </ol>
+    </aside>
+
+    <article class="reader-main">
+        <header class="reader-head">
+            <p class="crumb mono" th:text="${chapter.id}">c0001</p>
+            <h1 th:text="${chapter.displayTitle}">第一折 寄魂妖刀四大剑门</h1>
+            <p class="sub">
+                <span th:text="${volumeTitle}">第一卷</span>
+                <span class="dot">·</span>
+                <span th:text="${chapter.wordsText}">14,195</span> 字
+            </p>
+        </header>
+
+        <div class="prose">
+            <p th:each="p : ${chapter.paragraphs}" th:text="${p}">正文段落</p>
+        </div>
+
+        <nav class="reader-nav">
+            <a th:if="${prev != null}" class="btn" th:href="@{'/chapters/' + ${prev.id}}">
+                ← <span th:text="${prev.label}">上一折</span>
+            </a>
+            <span th:if="${prev == null}" class="btn btn-disabled">已是第一折</span>
+            <a th:if="${next != null}" class="btn btn-primary" th:href="@{'/chapters/' + ${next.id}}">
+                <span th:text="${next.label}">下一折</span> →
+            </a>
+            <span th:if="${next == null}" class="btn btn-disabled">已是最后一折</span>
+        </nav>
+    </article>
+
+</main>
+</body>
+</html>

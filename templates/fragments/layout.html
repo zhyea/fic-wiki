@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:fragment="head(title)">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${title} + ' · ' + ${studioTitle} + ' 工坊'">studio</title>
+    <link rel="stylesheet" th:href="@{/css/studio.css}">
+</head>
+<body>
+
+<header th:fragment="topbar(active)" class="topbar">
+    <a class="brand" th:href="@{/}">
+        <span class="brand-mark" th:text="${#strings.substring(studioTitle,0,1)}">妖</span>
+        <span class="brand-text">
+            <strong th:text="${studioTitle}">妖刀记</strong>
+            <em>内容工坊 · studio</em>
+        </span>
+    </a>
+    <nav class="tabs">
+        <a th:href="@{/}" th:classappend="${active == 'dashboard'} ? 'on'">总览</a>
+        <a th:href="@{/chapters}" th:classappend="${active == 'chapters'} ? 'on'">章节</a>
+        <a th:href="@{/volumes}" th:classappend="${active == 'volumes'} ? 'on'">卷结构</a>
+        <a th:href="@{/graph}" th:classappend="${active == 'graph'} ? 'on'">关系图</a>
+        <a th:href="@{/preview}" th:classappend="${active == 'preview'} ? 'on'">预览</a>
+        <a th:href="@{/settings}" th:classappend="${active == 'settings'} ? 'on'">模型配置</a>
+    </nav>
+    <span class="badge-local">127.0.0.1</span>
+</header>
+
+</body>
+</html>

@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${pageTitle})}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar(${active})}"></header>
+
+<main class="wrap">
+
+    <div th:if="${dashboard.error}" class="alert alert-error">
+        内容加载失败：<span th:text="${dashboard.error}"></span>
+    </div>
+
+    <section class="book-head">
+        <h1 th:text="${dashboard.novelTitle}">妖刀记</h1>
+        <p class="sub">
+            <span th:text="${dashboard.author}">默默猴</span>
+            <span class="dot">·</span>
+            <span th:if="${!#strings.isEmpty(dashboard.summary)}" th:text="${dashboard.summary}"></span>
+            <span th:if="${#strings.isEmpty(dashboard.summary)}">词条与关系图的数据源，全部来自 content/ 下的 Markdown</span>
+        </p>
+    </section>
+
+    <section class="kpis">
+        <div class="kpi">
+            <span class="kpi-label">已导入折数</span>
+            <strong th:text="${dashboard.chapterCount}">130</strong>
+            <em th:if="${!#lists.isEmpty(dashboard.volumes)}"
+                th:text="${dashboard.volumes[0].from} + ' – ' + ${dashboard.volumes[#lists.size(dashboard.volumes) - 1].to}">范围</em>
+        </div>
+        <div class="kpi">
+            <span class="kpi-label">正文总字数</span>
+            <strong th:text="${dashboard.totalWordsText}">1,714,298</strong>
+            <em>front matter 声明值合计</em>
+        </div>
+        <div class="kpi">
+            <span class="kpi-label">卷数</span>
+            <strong th:text="${dashboard.volumeCount}">5</strong>
+            <em>按 front matter 的 volume 分组</em>
+        </div>
+        <div class="kpi">
+            <span class="kpi-label">平均每折</span>
+            <strong th:text="${dashboard.avgWordsText}">13,187</strong>
+            <em th:if="${dashboard.longest != null and dashboard.shortest != null}"
+               th:text="'最长 ' + ${dashboard.longest.wordsText} + ' / 最短 ' + ${dashboard.shortest.wordsText}">最长 / 最短</em>
+        </div>
+    </section>
+
+    <section class="panel">
+        <div class="panel-head">
+            <h2>每折字数分布</h2>
+            <span class="hint">点击柱体进入该折阅读</span>
+        </div>
+        <div class="chart" th:if="${!#lists.isEmpty(dashboard.bars)}">
+            <div class="chart-bars">
+                <a th:each="bar : ${dashboard.bars}"
+                   class="bar"
+                   th:href="@{'/chapters/' + ${bar.chapterId}}"
+                   th:style="'height:' + ${bar.heightPercent} + '%'"
+                   th:title="${bar.title} + ' · ' + ${bar.wordsText} + ' 字'"></a>
+            </div>
+            <div class="chart-foot">
+                <span th:text="${dashboard.bars[0].label}">第一折</span>
+                <span class="muted">共 <th:block th:text="${dashboard.chapterCount}">130</th:block> 折</span>
+                <span th:text="${dashboard.bars[#lists.size(dashboard.bars) - 1].label}">第百三十折</span>
+            </div>
+        </div>
+        <p th:if="${#lists.isEmpty(dashboard.bars)}" class="empty">
+            还没有章节。先跑 <code>--spring.profiles.active=import --source=...</code> 导入 txt。
+        </p>
+    </section>
+
+    <div class="cols">
+        <section class="panel">
+            <div class="panel-head">
+                <h2>卷汇总</h2>
+                <span class="hint">占比按字数</span>
+            </div>
+            <table class="table">
+                <thead>
+                <tr>
+                    <th>卷</th>
+                    <th class="num">折数</th>
+                    <th class="num">字数</th>
+                    <th>起止</th>
+                    <th class="share-col">占比</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="v : ${dashboard.volumes}">
+                    <td th:text="${v.title}">第一卷</td>
+                    <td class="num" th:text="${v.chapterCount}">26</td>
+                    <td class="num" th:text="${v.wordsText}">300,000</td>
+                    <td class="range" th:text="${v.from} + ' – ' + ${v.to}">第一折 – 第二十六折</td>
+                    <td>
+                        <div class="share">
+                            <div class="share-bar" th:style="'width:' + ${v.sharePercent} + '%'"></div>
+                            <span th:text="${#numbers.formatDecimal(v.sharePercent, 1, 1)} + '%'">18.0%</span>
+                        </div>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </section>
+
+        <aside class="side">
+            <section class="panel">
+                <div class="panel-head"><h2>模型</h2></div>
+                <dl class="kv">
+                    <dt>模型</dt>
+                    <dd class="mono" th:text="${dashboard.model}">qwen3.8:27b</dd>
+                    <dt>地址</dt>
+                    <dd class="mono" th:text="${dashboard.baseUrl}">http://127.0.0.1:11434</dd>
+                    <dt>num_ctx</dt>
+                    <dd class="mono" th:text="${dashboard.numCtx}">8192</dd>
+                </dl>
+                <a class="btn btn-ghost" th:href="@{/settings}">前往配置</a>
+            </section>
+
+            <section class="panel">
+                <div class="panel-head"><h2>数据健康</h2></div>
+                <ul class="checklist">
+                    <li th:classappend="${dashboard.hashWarnings == 0} ? 'ok' : 'warn'">
+                        <span class="tick"></span>
+                        <span th:if="${dashboard.hashWarnings == 0}">sourceHash 全部匹配</span>
+                        <span th:if="${dashboard.hashWarnings > 0}"
+                              th:text="${dashboard.hashWarnings} + ' 折的 sourceHash 与正文不一致（正文被手改过）'">hash</span>
+                    </li>
+                    <li th:classappend="${dashboard.entityCount > 0} ? 'ok' : 'warn'">
+                        <span class="tick"></span>
+                        <span th:if="${dashboard.entityCount > 0}"
+                              th:text="'词条 ' + ${dashboard.entityCount} + ' 条'">词条 0 条</span>
+                        <span th:if="${dashboard.entityCount == 0}">
+                            尚无词条 —— <a th:href="@{/graph}">关系图</a>只有空态，需先跑 AI 管线（P3）
+                        </span>
+                    </li>
+                    <li class="ok">
+                        <span class="tick"></span>
+                        <span th:text="'卷数据 ' + ${dashboard.volumeCount} + ' 组，均来自 front matter'">卷</span>
+                    </li>
+                </ul>
+            </section>
+        </aside>
+    </div>
+
+</main>
+</body>
+</html>

@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${pageTitle})}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar(${active})}"></header>
+
+<main class="wrap">
+
+    <section class="page-head">
+        <div>
+            <h1>模型配置</h1>
+            <p class="sub">本机 Ollama。保存后写入 <code>config/studio.yml</code>，覆盖 application.yml 的默认值</p>
+        </div>
+        <a class="btn btn-ghost" th:href="@{/settings}">重新检测</a>
+    </section>
+
+    <div th:if="${saved}" class="alert alert-ok">已保存。刷新页面后配置依然生效。</div>
+
+    <div th:if="${!#lists.isEmpty(errors)}" class="alert alert-error">
+        <strong>保存失败，配置未写入：</strong>
+        <ul>
+            <li th:each="e : ${errors}" th:text="${e}"></li>
+        </ul>
+    </div>
+
+    <div class="cols">
+        <section class="panel">
+            <div class="panel-head">
+                <h2>推理参数</h2>
+                <span class="hint">对应 Ollama /api/chat 的 model 与 options</span>
+            </div>
+
+            <form th:action="@{/settings}" th:object="${settings}" method="post" class="form">
+                <div class="field">
+                    <label for="baseUrl">服务地址</label>
+                    <input id="baseUrl" type="text" th:field="*{baseUrl}" placeholder="http://127.0.0.1:11434" spellcheck="false">
+                    <p class="help">Ollama 的根地址，不带 <code>/api</code>。默认只连本机。</p>
+                </div>
+
+                <div class="field">
+                    <label for="model">模型</label>
+                    <input id="model" type="text" th:field="*{model}" list="installed-models" spellcheck="false">
+                    <datalist id="installed-models">
+                        <option th:each="m : ${tags.models}" th:value="${m.name}"
+                                th:text="${m.name} + ' · ' + ${m.sizeLabel}"></option>
+                    </datalist>
+                    <p class="help">
+                        <span th:if="${tags.ok}">已从本机探测到 <strong th:text="${#lists.size(tags.models)}">0</strong> 个已安装模型，可直接选。</span>
+                        <span th:if="${!tags.ok}">未探测到模型列表（<span th:text="${tags.error}"></span>），可手工填写。</span>
+                    </p>
+                </div>
+
+                <div class="field-row">
+                    <div class="field">
+                        <label for="numCtx">num_ctx</label>
+                        <input id="numCtx" type="number" th:field="*{numCtx}" min="512" max="131072" step="512">
+                        <p class="help">16GB 显存下 4096–8192 是安全水位；块大小受它约束。</p>
+                    </div>
+                    <div class="field">
+                        <label for="numPredict">num_predict</label>
+                        <input id="numPredict" type="number" th:field="*{numPredict}" min="64" max="32768" step="64">
+                        <p class="help">单次生成上限，防止模型絮叨。</p>
+                    </div>
+                </div>
+
+                <div class="field-row">
+                    <div class="field">
+                        <label for="temperature">temperature</label>
+                        <input id="temperature" type="number" th:field="*{temperature}" min="0" max="2" step="0.1">
+                        <p class="help">抽取任务要确定性，0.1 起步。</p>
+                    </div>
+                    <div class="field">
+                        <label for="keepAlive">keep_alive</label>
+                        <input id="keepAlive" type="text" th:field="*{keepAlive}" placeholder="20m" spellcheck="false">
+                        <p class="help">30s / 20m / 1h / -1（常驻）。</p>
+                    </div>
+                </div>
+
+                <div class="field">
+                    <label for="timeoutSeconds">超时（秒）</label>
+                    <input id="timeoutSeconds" type="number" th:field="*{timeoutSeconds}" min="10" max="7200" step="10">
+                    <p class="help">按「块字数 × 每字耗时」给，长块不要用 60s 硬截。</p>
+                </div>
+
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-primary">保存配置</button>
+                    <span class="muted small">写入 <code>config/studio.yml</code>，不重启即可生效于下次读取</span>
+                </div>
+            </form>
+        </section>
+
+        <aside class="side">
+            <section class="panel">
+                <div class="panel-head"><h2>本机状态</h2></div>
+                <div class="status" th:classappend="${tags.ok} ? 'ok' : 'warn'">
+                    <span class="status-dot"></span>
+                    <div>
+                        <strong th:if="${tags.ok}">Ollama 可连通</strong>
+                        <strong th:if="${!tags.ok}">Ollama 未就绪</strong>
+                        <p th:if="${tags.ok}" th:text="'已安装 ' + ${#lists.size(tags.models)} + ' 个模型'">0 个模型</p>
+                        <p th:if="${!tags.ok}" th:text="${tags.error}">连不上</p>
+                    </div>
+                </div>
+
+                <ul class="model-list" th:if="${!#lists.isEmpty(tags.models)}">
+                    <li th:each="m : ${tags.models}"
+                        th:classappend="${m.name == settings.model} ? 'on'">
+                        <span class="mono" th:text="${m.name}">qwen3.8:27b</span>
+                        <em th:text="${m.sizeLabel}">17.0 GB</em>
+                    </li>
+                </ul>
+                <p class="muted small" th:if="${#lists.isEmpty(tags.models)}">
+                    没拿到模型列表不影响保存。启动 Ollama 后点「重新检测」即可。
+                </p>
+            </section>
+
+            <section class="panel">
+                <div class="panel-head"><h2>配置来源</h2></div>
+                <dl class="kv">
+                    <dt>文件</dt>
+                    <dd class="mono break" th:text="${configPath}">config/studio.yml</dd>
+                    <dt>状态</dt>
+                    <dd th:text="${configExists} ? '已存在（覆盖默认值）' : '未创建（当前用 application.yml 默认值）'">未创建</dd>
+                    <dt>修改时间</dt>
+                    <dd th:text="${configModified}">—</dd>
+                </dl>
+                <p class="muted small">
+                    AI 管线（P3 extract / merge）尚未实现，这份配置目前只落盘不消费；
+                    实现后 extract 从这里读模型参数。
+                </p>
+            </section>
+        </aside>
+    </div>
+
+</main>
+</body>
+</html>

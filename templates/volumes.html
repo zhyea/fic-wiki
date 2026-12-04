@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${pageTitle})}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar(${active})}"></header>
+
+<main class="wrap">
+
+    <section class="page-head">
+        <div>
+            <h1>卷结构</h1>
+            <p class="sub">
+                <span th:text="${volumes.size()}">5</span> 卷
+                <span class="dot">·</span>
+                <span th:text="${chapterCount}">130</span> 折
+                <span class="dot">·</span>
+                <span th:text="${totalWordsText}">0</span> 字
+                <span class="dot">·</span>
+                色块宽度按字数等比
+            </p>
+        </div>
+        <span class="legend">
+            <i class="swatch"></i> 一折
+        </span>
+    </section>
+
+    <div th:if="${error}" class="alert alert-error" th:text="'无法加载章节：' + ${error}"></div>
+
+    <section class="panel" th:each="v : ${volumes}">
+        <div class="panel-head">
+            <h2>
+                <span th:text="${v.title}">第一卷</span>
+                <span class="muted small" th:text="${v.from} + ' – ' + ${v.to}">范围</span>
+            </h2>
+            <span class="hint">
+                <span th:text="${v.chapterCount}">26</span> 折
+                <span class="dot">·</span>
+                <span th:text="${v.wordsText}">0</span> 字
+                <span class="dot">·</span>
+                <span th:text="${#numbers.formatDecimal(v.sharePercent, 1, 1)} + '%'">18.0%</span>
+            </span>
+        </div>
+        <div class="lane">
+            <a th:each="c : ${v.chapters}"
+               class="lane-block"
+               th:href="@{'/chapters/' + ${c.id}}"
+               th:style="'flex-grow:' + ${c.words}"
+               th:title="${c.displayTitle} + ' · ' + ${c.wordsText} + ' 字'"></a>
+        </div>
+        <div class="lane-axis">
+            <span th:text="${v.chapters[0].label}">第一折</span>
+            <span th:text="${v.chapters[#lists.size(v.chapters) - 1].label}">第二十六折</span>
+        </div>
+    </section>
+
+    <p th:if="${#lists.isEmpty(volumes) and error == null}" class="empty">
+        还没有章节数据，先跑 import 导入 txt。
+    </p>
+
+</main>
+</body>
+</html>

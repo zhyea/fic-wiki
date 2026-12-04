@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${pageTitle})}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar(${active})}"></header>
+
+<main class="wrap">
+
+    <section class="page-head">
+        <div>
+            <a class="link-quiet" th:href="@{/graph}">← 词条索引</a>
+            <h1 th:text="${ego.centerTitle} + ' 的关系'">关系</h1>
+            <p class="sub">
+                <span th:if="${!#strings.isEmpty(ego.centerFaction)}" th:text="${ego.centerFaction}"></span>
+                <span th:if="${!#strings.isEmpty(ego.centerFaction)}" class="dot">·</span>
+                <span th:text="${#lists.size(ego.nodes)} + ' 个直接关联'">0 个直接关联</span>
+                <span th:if="${ego.unresolved > 0}" class="dot">·</span>
+                <span th:if="${ego.unresolved > 0}" class="warn-text"
+                      th:text="${ego.unresolved} + ' 条关系指向不存在的词条'"></span>
+            </p>
+        </div>
+        <a class="btn btn-ghost" th:href="@{'/graph/' + ${ego.centerId}}">重绘中心</a>
+    </section>
+
+    <section class="panel ego-panel">
+        <p class="empty" th:if="${ego.empty}">
+            该词条还没有可解析的关系。补上 <code>relations[]</code>（含 target / kind / sourceRefs / quote）后刷新。
+        </p>
+
+        <div class="ego-canvas" th:if="${!ego.empty}"
+             th:style="'width:' + ${ego.width} + 'px;height:' + ${ego.height} + 'px'">
+            <svg class="ego-lines"
+                 th:attr="viewBox=${'0 0 ' + ego.width + ' ' + ego.height},preserveAspectRatio='xMidYMid meet'"
+                 aria-hidden="true">
+                <line th:each="n : ${ego.nodes}"
+                      th:attr="x1=${ego.cx},y1=${ego.cy},x2=${n.x},y2=${n.y},stroke=${n.color},stroke-dasharray=${n.dashArray}"></line>
+            </svg>
+
+            <div class="ego-center"
+                 th:style="'left:' + ${ego.centerLeft} + 'px;top:' + ${ego.centerTop} + 'px;--fc:' + ${ego.centerColor}">
+                <span class="ego-avatar" th:text="${ego.centerInitial}">林</span>
+                <span class="ego-center-text">
+                    <strong th:text="${ego.centerTitle}">当前实体</strong>
+                    <em th:text="${#strings.isEmpty(ego.centerFaction)} ? '未分势力' : ${ego.centerFaction}">势力</em>
+                </span>
+            </div>
+
+            <a class="ego-node" th:each="n : ${ego.nodes}"
+               th:href="@{'/graph/' + ${n.id}}"
+               th:style="'left:' + ${n.left} + 'px;top:' + ${n.top} + 'px;--fc:' + ${n.factionColor}"
+               th:title="${n.title} + ' · ' + ${n.kindLabel}">
+                <span class="ego-avatar" th:text="${n.initial}">王</span>
+                <span class="ego-node-text">
+                    <strong th:text="${n.title}">邻居</strong>
+                    <em th:text="${n.kindLabel}">师徒</em>
+                </span>
+            </a>
+
+            <span class="ego-label" th:each="n : ${ego.nodes}"
+                  th:style="'left:' + ${n.labelX} + 'px;top:' + ${n.labelY} + 'px;color:' + ${n.color}"
+                  th:text="${n.kindLabel}">关系</span>
+        </div>
+    </section>
+
+    <section class="panel">
+        <div class="panel-head">
+            <h2>关系配色</h2>
+            <span class="hint">对应 _types.yml 的 relationKinds 受控词表</span>
+        </div>
+        <ul class="kind-legend">
+            <li><i style="background:#A32D2D"></i>血亲</li>
+            <li><i style="background:#0F6E56"></i>师徒</li>
+            <li><i class="dashed" style="border-color:#1D9E75"></i>同门</li>
+            <li><i style="background:#185FA5"></i>盟友</li>
+            <li><i class="dashed" style="border-color:#534AB7"></i>主仆</li>
+            <li><i style="background:#993556"></i>恋慕</li>
+            <li><i class="dashed" style="border-color:#BA7517"></i>敌对</li>
+            <li><i class="dotted" style="border-color:#5F5E5A"></i>宿敌</li>
+        </ul>
+    </section>
+
+</main>
+</body>
+</html>
