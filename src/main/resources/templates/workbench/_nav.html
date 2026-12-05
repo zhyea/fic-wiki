@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<nav th:fragment="nav(tab)" class="tabs subnav">
+    <a th:href="@{/workbench}" th:classappend="${tab == 'overview'} ? 'on'">总览</a>
+    <a th:href="@{/workbench/chapters}" th:classappend="${tab == 'chapters'} ? 'on'">章节</a>
+    <a th:href="@{/workbench/people}" th:classappend="${tab == 'people'} ? 'on'">人物</a>
+    <a th:href="@{/workbench/relations}" th:classappend="${tab == 'relations'} ? 'on'">关系</a>
+    <a th:href="@{/settings}">模型配置</a>
+</nav>
+
+</body>
+</html>

@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${pageTitle})}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar(${active})}"></header>
+
+<main class="wrap">
+
+    <section class="page-head">
+        <div>
+            <h1>章节</h1>
+            <p class="sub">
+                <span th:text="${stats.chapterCount}">130</span> 折
+                <span class="dot">·</span>
+                已抽取 <span th:text="${stats.extractedChapters}">1</span>
+                <span class="dot">·</span>
+                已过目 <span th:text="${stats.reviewedChapters}">0</span>
+            </p>
+        </div>
+    </section>
+
+    <nav th:replace="~{workbench/_nav :: nav(${tab})}"></nav>
+
+    <div th:if="${param.ok}" class="alert alert-ok" th:text="${param.ok[0]}"></div>
+    <div th:if="${param.error}" class="alert alert-error" th:text="${param.error[0]}"></div>
+
+    <section class="panel">
+        <form th:action="@{/workbench/chapters}" method="get" class="field-row">
+            <div class="field">
+                <label for="q">搜索折名 / id</label>
+                <input id="q" type="search" name="q" th:value="${q}" placeholder="寄魂妖刀 / c0001" spellcheck="false">
+            </div>
+            <div class="field">
+                <label for="volume">卷</label>
+                <select id="volume" name="volume" onchange="this.form.submit()">
+                    <option value="all" th:selected="${volume == 'all'}">全部卷</option>
+                    <option th:each="v : ${volumes}" th:value="${v}" th:text="'第 ' + ${v} + ' 卷'"
+                            th:selected="${volume == #strings.toString(v)}"></option>
+                </select>
+            </div>
+            <div class="field">
+                <label for="status">状态</label>
+                <select id="status" name="status" onchange="this.form.submit()">
+                    <option value="all" th:selected="${status == 'all'}">全部</option>
+                    <option value="done" th:selected="${status == 'done'}">已抽取</option>
+                    <option value="todo" th:selected="${status == 'todo'}">未抽取</option>
+                    <option value="reviewed" th:selected="${status == 'reviewed'}">已过目</option>
+                    <option value="unreviewed" th:selected="${status == 'unreviewed'}">未过目</option>
+                </select>
+            </div>
+            <div class="field">
+                <label>&nbsp;</label>
+                <button class="btn btn-primary" type="submit">筛选</button>
+            </div>
+        </form>
+        <p class="help">共 <span th:text="${#lists.size(rows)}">0</span> 条</p>
+    </section>
+
+    <section class="panel">
+        <table class="table chapter-table">
+            <thead>
+            <tr>
+                <th>#</th>
+                <th>折</th>
+                <th>折名</th>
+                <th class="num">字数</th>
+                <th class="num">人名</th>
+                <th class="num">关系</th>
+                <th class="num">剔除</th>
+                <th>过目</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="c : ${rows}">
+                <td class="num muted" th:text="${c.order}">1</td>
+                <td class="muted" th:text="${c.label}">第一折</td>
+                <td>
+                    <a th:href="@{'/chapters/' + ${c.id}}" th:text="${c.title}">折名</a>
+                </td>
+                <td class="num" th:text="${c.words}">14195</td>
+                <td class="num" th:text="${c.extracted} ? ${c.characters} : '—'">26</td>
+                <td class="num" th:text="${c.extracted} ? ${c.relations} : '—'">22</td>
+                <td class="num muted" th:text="${c.extracted} ? ${c.rejected} : '—'">14</td>
+                <td>
+                    <form th:action="@{/workbench/chapters/review}" method="post" class="inline-form">
+                        <input type="hidden" name="id" th:value="${c.id}">
+                        <input type="hidden" name="back" th:value="${back}">
+                        <input type="hidden" name="reviewed" th:value="${!c.reviewed}">
+                        <button type="submit" class="btn btn-sm"
+                                th:classappend="${c.reviewed} ? 'btn-ghost' : ''"
+                                th:text="${c.reviewed} ? '已过目 ✓' : '标记过目'">标记</button>
+                    </form>
+                </td>
+            </tr>
+            <tr th:if="${#lists.isEmpty(rows)}">
+                <td colspan="8" class="empty">没有匹配的章节</td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+
+</main>
+</body>
+</html>

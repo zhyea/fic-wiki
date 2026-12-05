@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${chapter.displayTitle()} + ' · ' + ${novelTitle}">章节</title>
+    <link rel="stylesheet" th:href="${base} + 'assets/site.css'">
+</head>
+<body>
+
+<div class="topbar">
+    <div class="inner">
+        <a class="brand" th:href="${base} + 'index.html'" th:text="${novelTitle}">小说</a>
+        <span class="author" th:text="${author}"></span>
+        <span class="nav"><a th:href="${base} + 'index.html'">全部人物</a></span>
+    </div>
+</div>
+
+<main class="wrap">
+
+    <section class="page-head">
+        <h1 th:text="${chapter.displayTitle()}">第一折</h1>
+        <p class="sub" th:text="${chapter.words} + ' 字'"></p>
+    </section>
+
+    <section class="panel" th:if="${!#lists.isEmpty(entities)}">
+        <h2>本折出场<span class="count">按词条关系数排序</span></h2>
+        <div class="cards">
+            <a class="card" th:each="c : ${entities}" th:href="${c.href}" th:classappend="${c.draft} ? 'draft' : ''">
+                <div class="name" th:text="${c.title}">人物</div>
+            </a>
+        </div>
+    </section>
+
+    <section class="panel prose">
+        <p th:each="p : ${paragraphs}" th:utext="${p}">正文</p>
+    </section>
+
+    <div class="pager">
+        <a th:if="${prev != null}" th:href="${base} + 'chapters/' + ${prev.id} + '/'" th:text="'← ' + ${prev.displayTitle()}"></a>
+        <span th:if="${prev == null}"></span>
+        <a th:if="${next != null}" th:href="${base} + 'chapters/' + ${next.id} + '/'" th:text="${next.displayTitle()} + ' →'"></a>
+    </div>
+
+    <footer>
+        <span th:text="${novelTitle} + ' · ' + ${author}">书名</span>
+    </footer>
+
+</main>
+</body>
+</html>

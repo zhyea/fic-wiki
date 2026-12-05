@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>人物 · 工作台 · 妖刀记 工坊</title>
+    <link rel="stylesheet" href="/css/studio.css">
+</head>
+<body>
+
+<header class="topbar">
+    <a class="brand" href="/">
+        <span class="brand-mark">妖</span>
+        <span class="brand-text">
+            <strong>妖刀记</strong>
+            <em>内容工坊 · studio</em>
+        </span>
+    </a>
+    <nav class="tabs">
+        <a href="/workbench" class="on">工作台</a>
+        <a href="/">总览</a>
+        <a href="/chapters">章节</a>
+        <a href="/volumes">卷结构</a>
+        <a href="/graph">关系图</a>
+        <a href="/preview">预览</a>
+        <a href="/settings">模型配置</a>
+    </nav>
+    <span class="badge-local">127.0.0.1</span>
+</header>
+
+<main class="wrap">
+
+    <section class="page-head">
+        <div>
+            <h1>人物</h1>
+            <p class="sub">
+                跨章聚合，按出现章数排序
+                <span class="dot">·</span>
+                只出现 1 章的多半是称谓或噪声
+                <span class="dot">·</span>
+                判定即时落盘
+            </p>
+        </div>
+    </section>
+
+    <nav class="tabs subnav">
+    <a href="/workbench">总览</a>
+    <a href="/workbench/chapters">章节</a>
+    <a href="/workbench/people" class="on">人物</a>
+    <a href="/workbench/relations">关系</a>
+    <a href="/settings">模型配置</a>
+</nav>
+
+    
+    
+
+    <section class="panel">
+        <form action="/workbench/people" method="get" class="field-row">
+            <div class="field">
+                <label for="q">搜索人名 / 出处</label>
+                <input id="q" type="search" name="q" value="" placeholder="黄缨" spellcheck="false">
+            </div>
+            <div class="field">
+                <label for="filter">范围</label>
+                <select id="filter" name="filter" onchange="this.form.submit()">
+                    <option value="active" selected="selected">全部（不含已忽略）</option>
+                    <option value="all">连已忽略一起</option>
+                    <option value="multi">≥2 章</option>
+                    <option value="single">仅 1 章</option>
+                    <option value="undecided">未判定</option>
+                    <option value="kept">已保留</option>
+                    <option value="dropped">已忽略</option>
+                </select>
+            </div>
+            <div class="field">
+                <label>&nbsp;</label>
+                <button class="btn btn-primary" type="submit">筛选</button>
+            </div>
+        </form>
+        <p class="help">共 <span>24</span> 人（已按记忆归并别名）</p>
+    </section>
+
+    <section class="panel">
+        <table class="table">
+            <thead>
+            <tr>
+                <th>人名</th>
+                <th>原文出处</th>
+                <th>出现章节</th>
+                <th>判定</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr>
+                <td>
+                    <strong>任宜紫</strong>
+                    <span class="tag">1 章</span>
+                    
+                    
+                    
+                    
+                </td>
+                <td class="quote">掌门人十几年来净闭关，八年前偶一出停，便收了任宜紫那个贼贱丫头做嫡传弟子，还指派了专门的丫鬟和老妈子服侍</td>
+                <td class="muted small">c0001</td>
+                <td>
+                    <form action="/workbench/people/decide" method="post" class="inline-form">
+                        <input type="hidden" name="name" value="任宜紫">
+                        <input type="hidden" name="back" value="/workbench/people?filter=active">
+                        <button type="submit" name="decision" value="keep"
+                                class="btn btn-sm">保留</button>
+                        <button type="submit" name="decision" value="drop"
+                                class="btn btn-sm">忽略</button>
+                        
+                        <input type="text" name="aliasOf" list="person-names" value=""
+                               class="alias-input" spellcheck="false" placeholder="归并到…">
+                        <button type="submit" name="decision" value="alias" class="btn btn-sm">归并</button>
+                    </form>
+                </td>
+            </tr>
+            <tr>
+                <td>
+                    <strong>杜妆怜</strong>
+                    <span class="tag">1 章</span>
+                    
+                    
+                    
+                    
+                </td>
+                <td class="quote">人所皆知，水月停轩的当代掌门“红颜冷剑”杜妆怜只有三位入室弟子，第四院菱舟香院的闺阁镜台迄今仍无主人</td>
+                <td class="muted small">c0001</td>
+                <td>
+                    <form action="/workbench/people/decide" method="post" class="inline-form">
+                        <input type="hidden" name="name" value="杜妆怜">
+                        <input type="hidden" name="back" value="/workbench/people?filter=active">
+                        <button type="submit" name="decision" value="keep"
+                                class="btn btn-sm">保留</button>
+                        <button type="submit" name="decision" value="drop"
+                                class="btn btn-sm">忽略</button>
+                        
+                        <input type="text" name="aliasOf" list="person-names" value=""
+                               class="alias-input" spellcheck="false" placeholder="归并到…">
+                        <button type="submit" name="decision" value="alias" class="btn btn-sm">归并</button>
+                    </form>
+                </td>
+            </tr>
+            <tr>
+                <td>
+                    <strong>染红霞</strong>
+                    <span class="tag">1 章</span>
+                    
+                    
+                    
+                    
+                </td>
+                <td class="quote">菱舟香院那头层层戒备，更有被暱称为“红姐”的二掌院“万里枫江”染红霞坐镇，黄缨平日大老远瞥见这位督课严格、冷言冷面的掌院师姊，便慌忙绕路避开，此际却反而觉得心安</td>
+                <td class="muted small">c0001</td>
+                <td>
+                    <form action="/workbench/people/decide" method="post" class="inline-form">
+                        <input type="hidden" name="name" value="染红霞">
+                        <input type="hidden" name="back" value="/workbench/people?filter=active">
+                        <button type="submit" name="decision" value="keep"
+                                class="btn btn-sm">保留</button>
+                        <button type="submit" name="decision" value="drop"
+                                class="btn btn-sm">忽略</button>
+                        
+                        <input type="text" name="aliasOf" list="person-names" value=""
+                               class="alias-input" spellcheck="false" placeholder="归并到…">
+                        <button type="submit" name="decision" value="alias" class="btn btn-sm">归并</button>
+                    </form>
+                </td>
+            </tr>
+            <tr>
+                <td>
+                    <strong>沐云色</strong>
+                    <span class="tag">1 章</span>
+                    
+                    
+                    
+                    
+                </td>
+                <td class="quote">种种迹证所指，这几桩大案似是指剑奇宫“琴、棋、书、画”四绝居末的“丹青一笔”沐云色所为</td>
+                <td class="muted small">c0001</td>
+                <td>
+                    <form action="/workbench/people/decide" method="post" class="inline-form">
+                        <input type="hidden" name="name" value="沐云色">
+                        <input type="hidden" name="back" value="/workbench/people?filter=active">
+                        <button type="submit" name="decision" value="keep"
+                                class="btn btn-sm">保留</button>
+                        <button type="submit" name="decision" value="drop"
+                                class="btn btn-sm">忽略</button>
+                        
+                        <input type="text" name="aliasOf" list="person-names" value=""
+                               class="alias-input" spellcheck="false" placeholder="归并到…">
+                        <button type="submit" name="decision" value="alias" class="btn btn-sm">归并</button>
+                    </form>
+                </td>
+            </tr>
+            <tr>
+                <td>
+                    <strong>狗子</strong>
+                    <span class="tag">1 章</span>
+                    
+                    
+                    
+                    
+                </td>
+                <td class="quote">她还住黄泥沟老窝子的时候，家里有九个兄弟姊妹，连吃饭都要争抢：隔壁狗子他妈可怜她一个女娃儿抢不过，瘦得乳脐贴背，不时偷偷带进自家的灶房，塞半张麵饼、剩俩饽饽什么</td>
+                <td class="muted small">c0001</td>
+                <td>
+                    <form action="/workbench/people/decide" method="post" class="inline-form">
+                        <input type="hidden" name="name" value="狗子">
+                        <input type="hidden" name="back" value="/workbench/people?filter=active">
+                        <button type="submit" name="decision" value="keep"
+                                class="btn btn-sm">保留</button>
+                        <button type="submit" name="decision" value="drop"
+                                class="btn btn-sm">忽略</button>
+                        
+                        <input type="text" name="aliasOf" list="person-names" value=""
+                               class="alias-input" spellcheck="false" placeholder="归并到…">
+                        <button type="submit" name="decision" value="alias" class="btn btn-sm">归并</button>
+                    </form>
+                </td>
+            </tr>
+            <tr>
+                <td>
+                    <strong>碧湖</strong>
+                    <span class="tag">1 章</span>
+                    
+                    
+                    
+                    
+                </td>
+                <td class="quote">碧湖她</td>
+                <td class="muted small">c0001</td>
+                <td>
+                    <form action="/workbench/people/decide" method="post" class="inline-form">
+                        <input type="hidden" name="name" value="碧湖">
+                        <input type="hidden" name="back" value="/workbench/people?filter=active">
+                        <button type="submit" name="decision" value="keep"
+                                class="btn btn-sm">保留</button>
+                        <button type="submit" name="decision" value="drop"
+                                class="btn btn-sm">忽略</button>
+                        
+                        <input type="text" name="aliasOf" list="person-names" value=""
+                               class="alias-input" spellcheck="false" placeholder="归并到…">
+                        <button type="submit" name="decision" value="alias" class="btn btn-sm">归并</button>
+                    </form>
+                </td>
+            </tr>
+            <tr>
+                <td>
+                    <strong>红霞</strong>
+                    <span class="tag">1 章</span>
+                    
+                    
+                    
+                    
+                </td>
+                <td class="quote">菱舟香院那头层层戒备，更有被暱称为“红姐”的二掌院“万里枫江”染红霞坐镇，黄缨平日大老远瞥见这位督课严格、冷言冷面的掌院师姊，便慌忙绕路避开，此际却反而觉得心安</td>
+                <td class="muted small">c0001</td>
+                <td>
+                    <form action="/workbench/people/decide" method="post" class="inline-form">
+                        <input type="hidden" name="name" value="红霞">
+                        <input type="hidden" name="back" value="/workbench/people?filter=active">
+                        <button type="submit" name="decision" value="keep"
+                                class="btn btn-sm">保留</button>
+                        <button type="submit" name="decision" value="drop"
+                                class="btn btn-sm">忽略</button>
+                        
+                        <input type="text" name="aliasOf" list="person-names" value=""
+                               class="alias-input" spellcheck="false" placeholder="归并到…">
+                        <button type="submit" name="decision" value="alias" class="btn btn-sm">归并</button>
+                    </form>
+                </td>
+            </tr>
+            <tr>
+                <td>
+                    <strong>老台丞</strong>
+                    <span class="tag">1 章</span>
+                    
+                    
+                    
+                    
+                </td>
+                <td class="quote">势力，明争暗斗，无日无之，恩与怨俱是一笔烂帐，算也算不清：若非还顾忌着埋皇剑塚的老台丞萧谏纸，冲突早已爆发</td>
+                <td class="muted small">c0001</td>
+                <td>
+                    <form action="/workbench/people/decide" method="post" class="inline-form">
+                        <input type="hidden" name="name" value="老台丞">
+                        <input type="hidden" name="back" value="/workbench/people?filter=active">
+                        <button type="submit" name="decision" value="keep"
+                                class="btn btn-sm">保留</button>
+                        <button type="submit" name="decision" value="drop"
+                                class="btn btn-sm">忽略</button>
+                        
+                        <input type="text" name="aliasOf" list="person-names" value=""
+                               class="alias-input" spellcheck="false" placeholder="归并到…">
+                        <button type="submit" name="decision" value="alias" class="btn btn-sm">归并</button>
+                    </form>
+                </td>
+            </tr>
+            <tr>
+                <td>
+                    <strong>老大娘</strong>
+                    <span class="tag">1 章</span>
+                    
+                    
+                    
+                    
+                </td>
+                <td class="quote">舍黄缨麵饼吃的老大娘很伤心，终日以泪洗面，从此一大家子果真倒了楣：老太爷、狗子几兄弟接二连三的走，老大娘却始终拖了口气儿，瞎婆子守着窗牖破落的祖厝与疯癫女儿，左</td>
+                <td class="muted small">c0001</td>
+                <td>
+                    <form action="/workbench/people/decide" method="post" class="inline-form">
+                        <input type="hidden" name="name" value="老大娘">
+                        <input type="hidden" name="back" value="/workbench/people?filter=active">
+                        <button type="submit" name="decision" value="keep"
+                                class="btn btn-sm">保留</button>
+                        <button type="submit" name="decision" value="drop"
+                                class="btn btn-sm">忽略</button>
+                        
+                        <input type="text" name="aliasOf" list="person-names" value=""
+                               class="alias-input" spellcheck="false" placeholder="归并到…">
+                        <button type="submit" name="decision" value="alias" class="btn btn-sm">归并</button>
+                    </form>
+                </td>
+            </tr>
+            <tr>
+                <td>
+                    <strong>老太爷</strong>
+                    <span class="tag">1 章</span>
+                    
+                    
+                    
+                    
+                </td>
+                <td class="quote">舍黄缨麵饼吃的老大娘很伤心，终日以泪洗面，从此一大家子果真倒了楣：老太爷、狗子几兄弟接二连三的走，老大娘却始终拖了口气儿，瞎婆子守着窗牖破落的祖厝与疯癫女儿，左</td>
+                <td class="muted small">c0001</td>
+                <td>
+                    <form action="/workbench/people/decide" method="post" class="inline-form">
+                        <input type="hidden" name="name" value="老太爷">
+                        <input type="hidden" name="back" value="/workbench/people?filter=active">
+                        <button type="submit" name="decision" value="keep"
+                                class="btn btn-sm">保留</button>
+                        <button type="submit" name="decision" value="drop"
+                                class="btn btn-sm">忽略</button>
+                        
+                        <input type="text" name="aliasOf" list="person-names" value=""
+                               class="alias-input" spellcheck="false" placeholder="归并到…">
+                        <button type="submit" name="decision" value="alias" class="btn btn-sm">归并</button>
+                    </form>
+                </td>
+            </tr>
+            <tr>
+                <td>
+                    <strong>莫殊色</strong>
+                    <span class="tag">1 章</span>
+                    
+                    
+                    
+                    
+                </td>
+                <td class="quote">指剑奇宫之主“九曜皇衣”韩雪色最是爱惜羽毛，当下派遣四绝行三的“铭碑破帖”莫殊色前往调查，岂料一去近旬，居然也杳如黄鹤</td>
+                <td class="muted small">c0001</td>
+                <td>
+                    <form action="/workbench/people/decide" method="post" class="inline-form">
+                        <input type="hidden" name="name" value="莫殊色">
+                        <input type="hidden" name="back" value="/workbench/people?filter=active">
+                        <button type="submit" name="decision" value="keep"
+                                class="btn btn-sm">保留</button>
+                        <button type="submit" name="decision" value="drop"
+                                class="btn btn-sm">忽略</button>
+                        
+                        <input type="text" name="aliasOf" list="person-names" value=""
+                               class="alias-input" spellcheck="false" placeholder="归并到…">
+                        <button type="submit" name="decision" value="alias" class="btn btn-sm">归并</button>
+                    </form>
+                </td>
+            </tr>
+            <tr>
+                <td>
+                    <strong>萧谏纸</strong>
+                    <span class="tag">1 章</span>
+                    
+                    
+                    
+                    
+                </td>
+                <td class="quote">明争暗斗，无日无之，恩与怨俱是一笔烂帐，算也算不清：若非还顾忌着埋皇剑塚的老台丞萧谏纸，冲突早已爆发</td>
+                <td class="muted small">c0001</td>
+                <td>
+                    <form action="/workbench/people/decide" method="post" class="inline-form">
+                        <input type="hidden" name="name" value="萧谏纸">
+                        <input type="hidden" name="back" value="/workbench/people?filter=active">
+                        <button type="submit" name="decision" value="keep"
+                                class="btn btn-sm">保留</button>
+                        <button type="submit" name="decision" value="drop"
+                                class="btn btn-sm">忽略</button>
+                        
+                        <input type="text" name="aliasOf" list="person-names" value=""
+                               class="alias-input" spellcheck="false" placeholder="归并到…">
+                        <button type="submit" name="decision" value="alias" class="btn btn-sm">归并</button>
+                    </form>
+                </td>
+            </tr>
+            <tr>
+                <td>
+                    <strong>许缁衣</strong>
+                    <span class="tag">1 章</span>
+                    
+                    
+                    
+                    
+                </td>
+                <td class="quote">许缁衣叹了口气，望着庙里摇晃的炬焰微微出神</td>
+                <td class="muted small">c0001</td>
+                <td>
+                    <form action="/workbench/people/decide" method="post" class="inline-form">
+                        <input type="hidden" name="name" value="许缁衣">
+                        <input type="hidden" name="back" value="/workbench/people?filter=active">
+                        <button type="submit" name="decision" value="keep"
+                                class="btn btn-sm">保留</button>
+                        <button type="submit" name="decision" value="drop"
+                                class="btn btn-sm">忽略</button>
+                        
+                        <input type="text" name="aliasOf" list="person-names" value=""
+                               class="alias-input" spellcheck="false" placeholder="归并到…">
+                        <button type="submit" name="decision" value="alias" class="btn btn-sm">归并</button>
+                    </form>
+                </td>
+            </tr>
+            <tr>
+                <td>
+                    <strong>谈剑笏</strong>
+                    <span class="tag">1 章</span>
+                    
+                    
+                    
+                    
+                </td>
+                <td class="quote">越过笼荫人影望去，在大殿另一头，埋皇剑塚的副台丞“朝天金锁”谈剑笏蚕眉蹙紧，紫膛阔面上虽无表情，额际却有汗光，显然心思也转到了同一处</td>
+                <td class="muted small">c0001</td>
+                <td>
+                    <form action="/workbench/people/decide" method="post" class="inline-form">
+                        <input type="hidden" name="name" value="谈剑笏">
+                        <input type="hidden" name="back" value="/workbench/people?filter=active">
+                        <button type="submit" name="decision" value="keep"
+                                class="btn btn-sm">保留</button>
+                        <button type="submit" name="decision" value="drop"
+                                class="btn btn-sm">忽略</button>
+                        
+                        <input type="text" name="aliasOf" list="person-names" value=""
+                               class="alias-input" spellcheck="false" placeholder="归并到…">
+                        <button type="submit" name="decision" value="alias" class="btn btn-sm">归并</button>
+                    </form>
+                </td>
+            </tr>
+            <tr>
+                <td>
+                    <strong>采蓝</strong>
+                    <span class="tag">1 章</span>
+                    
+                    <span class="tag tag-ok">保留</span>
+                    
+                    
+                </td>
+                <td class="quote">黄缨轻舐唇瓣，抚着右眼眼角的小痣，笑容薄有几分衅意：“我说咱们家的采蓝姑娘成天寻死觅活的，莫不是跟哪个名门俏郎君好过啦，此生无有憾恨了呗</td>
+                <td class="muted small">c0001</td>
+                <td>
+                    <form action="/workbench/people/decide" method="post" class="inline-form">
+                        <input type="hidden" name="name" value="采蓝">
+                        <input type="hidden" name="back" value="/workbench/people?filter=active">
+                        <button type="submit" name="decision" value="keep"
+                                class="btn btn-sm btn-ghost">保留</button>
+                        <button type="submit" name="decision" value="drop"
+                                class="btn btn-sm">忽略</button>
+                        <button type="submit" name="decision" value=""
+                                class="btn btn-sm btn-quiet">清除</button>
+                        <input type="text" name="aliasOf" list="person-names" value=""
+                               class="alias-input" spellcheck="false" placeholder="归并到…">
+                        <button type="submit" name="decision" value="alias" class="btn btn-sm">归并</button>
+                    </form>
+                </td>
+            </tr>
+            <tr>
+                <td>
+                    <strong>金钏</strong>
+                    <span class="tag">1 章</span>
+                    
+                    
+                    
+                    
+                </td>
+                <td class="quote">“大师姊，我带金钏、银雪去外头瞧一瞧</td>
+                <td class="muted small">c0001</td>
+                <td>
+                    <form action="/workbench/people/decide" method="post" class="inline-form">
+                        <input type="hidden" name="name" value="金钏">
+                        <input type="hidden" name="back" value="/workbench/people?filter=active">
+                        <button type="submit" name="decision" value="keep"
+                                class="btn btn-sm">保留</button>
+                        <button type="submit" name="decision" value="drop"
+                                class="btn btn-sm">忽略</button>
+                        
+                        <input type="text" name="aliasOf" list="person-names" value=""
+                               class="alias-input" spellcheck="false" placeholder="归并到…">
+                        <button type="submit" name="decision" value="alias" class="btn btn-sm">归并</button>
+                    </form>
+                </td>
+            </tr>
+            <tr>
+                <td>
+                    <strong>银雪</strong>
+                    <span class="tag">1 章</span>
+                    
+                    
+                    
+                    
+                </td>
+                <td class="quote">“大师姊，我带金钏、银雪去外头瞧一瞧</td>
+                <td class="muted small">c0001</td>
+                <td>
+                    <form action="/workbench/people/decide" method="post" class="inline-form">
+                        <input type="hidden" name="name" value="银雪">
+                        <input type="hidden" name="back" value="/workbench/people?filter=active">
+                        <button type="submit" name="decision" value="keep"
+                                class="btn btn-sm">保留</button>
+                        <button type="submit" name="decision" value="drop"
+                                class="btn btn-sm">忽略</button>
+                        
+                        <input type="text" name="aliasOf" list="person-names" value=""
+                               class="alias-input" spellcheck="false" placeholder="归并到…">
+                        <button type="submit" name="decision" value="alias" class="btn btn-sm">归并</button>
+                    </form>
+                </td>
+            </tr>
+            <tr>
+                <td>
+                    <strong>阿姊</strong>
+                    <span class="tag">1 章</span>
+                    
+                    
+                    
+                    
+                </td>
+                <td class="quote">狗子他阿姊老骂她“贼贱丫”那神气活像瞧着阴沟里的小猫小狗，从过家家一直骂到出嫁</td>
+                <td class="muted small">c0001</td>
+                <td>
+                    <form action="/workbench/people/decide" method="post" class="inline-form">
+                        <input type="hidden" name="name" value="阿姊">
+                        <input type="hidden" name="back" value="/workbench/people?filter=active">
+                        <button type="submit" name="decision" value="keep"
+                                class="btn btn-sm">保留</button>
+                        <button type="submit" name="decision" value="drop"
+                                class="btn btn-sm">忽略</button>
+                        
+                        <input type="text" name="aliasOf" list="person-names" value=""
+                               class="alias-input" spellcheck="false" placeholder="归并到…">
+                        <button type="submit" name="decision" value="alias" class="btn btn-sm">归并</button>
+                    </form>
+                </td>
+            </tr>
+            <tr>
+                <td>
+                    <strong>韩雪色</strong>
+                    <span class="tag">1 章</span>
+                    
+                    
+                    
+                    
+                </td>
+                <td class="quote">指剑奇宫之主“九曜皇衣”韩雪色最是爱惜羽毛，当下派遣四绝行三的“铭碑破帖”莫殊色前往调查，岂料一去近旬，居然也杳如黄鹤</td>
+                <td class="muted small">c0001</td>
+                <td>
+                    <form action="/workbench/people/decide" method="post" class="inline-form">
+                        <input type="hidden" name="name" value="韩雪色">
+                        <input type="hidden" name="back" value="/workbench/people?filter=active">
+                        <button type="submit" name="decision" value="keep"
+                                class="btn btn-sm">保留</button>
+                        <button type="submit" name="decision" value="drop"
+                                class="btn btn-sm">忽略</button>
+                        
+                        <input type="text" name="aliasOf" list="person-names" value=""
+                               class="alias-input" spellcheck="false" placeholder="归并到…">
+                        <button type="submit" name="decision" value="alias" class="btn btn-sm">归并</button>
+                    </form>
+                </td>
+            </tr>
+            <tr>
+                <td>
+                    <strong>魏无音</strong>
+                    <span class="tag">1 章</span>
+                    
+                    
+                    
+                    
+                </td>
+                <td class="quote">朗吟声里，“渌水琴魔”魏无音跨过朱漆高槛，手拈长鬓，一双斜飞凤目迸出精光，眼角深痕如刻，密逾蛛吐</td>
+                <td class="muted small">c0001</td>
+                <td>
+                    <form action="/workbench/people/decide" method="post" class="inline-form">
+                        <input type="hidden" name="name" value="魏无音">
+                        <input type="hidden" name="back" value="/workbench/people?filter=active">
+                        <button type="submit" name="decision" value="keep"
+                                class="btn btn-sm">保留</button>
+                        <button type="submit" name="decision" value="drop"
+                                class="btn btn-sm">忽略</button>
+                        
+                        <input type="text" name="aliasOf" list="person-names" value=""
+                               class="alias-input" spellcheck="false" placeholder="归并到…">
+                        <button type="submit" name="decision" value="alias" class="btn btn-sm">归并</button>
+                    </form>
+                </td>
+            </tr>
+            <tr>
+                <td>
+                    <strong>鹿别驾</strong>
+                    <span class="tag">1 章</span>
+                    
+                    
+                    
+                    
+                </td>
+                <td class="quote">这名中年道人鹿别驾，正是观海天门的四位副掌教之一，人称“剑府登临”在门中的地位仅次於掌教“披羽神剑”鹤着衣，平时出入都是八僮八侍的排场，颐指气使惯了，几时听得这</td>
+                <td class="muted small">c0001</td>
+                <td>
+                    <form action="/workbench/people/decide" method="post" class="inline-form">
+                        <input type="hidden" name="name" value="鹿别驾">
+                        <input type="hidden" name="back" value="/workbench/people?filter=active">
+                        <button type="submit" name="decision" value="keep"
+                                class="btn btn-sm">保留</button>
+                        <button type="submit" name="decision" value="drop"
+                                class="btn btn-sm">忽略</button>
+                        
+                        <input type="text" name="aliasOf" list="person-names" value=""
+                               class="alias-input" spellcheck="false" placeholder="归并到…">
+                        <button type="submit" name="decision" value="alias" class="btn btn-sm">归并</button>
+                    </form>
+                </td>
+            </tr>
+            <tr>
+                <td>
+                    <strong>鹿晏清</strong>
+                    <span class="tag">1 章</span>
+                    
+                    
+                    
+                    
+                </td>
+                <td class="quote">观海天门素与奇宫不睦，此番死了六名弟子，其中还包括鹿别驾的义子鹿晏清，鹿别驾再也吞不下这口气，点齐东海百观数千道众杀上龙庭山九蟠口，欲讨还公道，几乎酿成一场惨烈</td>
+                <td class="muted small">c0001</td>
+                <td>
+                    <form action="/workbench/people/decide" method="post" class="inline-form">
+                        <input type="hidden" name="name" value="鹿晏清">
+                        <input type="hidden" name="back" value="/workbench/people?filter=active">
+                        <button type="submit" name="decision" value="keep"
+                                class="btn btn-sm">保留</button>
+                        <button type="submit" name="decision" value="drop"
+                                class="btn btn-sm">忽略</button>
+                        
+                        <input type="text" name="aliasOf" list="person-names" value=""
+                               class="alias-input" spellcheck="false" placeholder="归并到…">
+                        <button type="submit" name="decision" value="alias" class="btn btn-sm">归并</button>
+                    </form>
+                </td>
+            </tr>
+            <tr>
+                <td>
+                    <strong>鹿真人</strong>
+                    <span class="tag">1 章</span>
+                    
+                    
+                    
+                    
+                </td>
+                <td class="quote">“剑史”研考诸门剑艺如治经史，谈剑笏一见那人断息留命的徵兆，不觉一凛，抱拳道：“鹿真人，可否让我一观令徒伤势</td>
+                <td class="muted small">c0001</td>
+                <td>
+                    <form action="/workbench/people/decide" method="post" class="inline-form">
+                        <input type="hidden" name="name" value="鹿真人">
+                        <input type="hidden" name="back" value="/workbench/people?filter=active">
+                        <button type="submit" name="decision" value="keep"
+                                class="btn btn-sm">保留</button>
+                        <button type="submit" name="decision" value="drop"
+                                class="btn btn-sm">忽略</button>
+                        
+                        <input type="text" name="aliasOf" list="person-names" value=""
+                               class="alias-input" spellcheck="false" placeholder="归并到…">
+                        <button type="submit" name="decision" value="alias" class="btn btn-sm">归并</button>
+                    </form>
+                </td>
+            </tr>
+            <tr>
+                <td>
+                    <strong>黄缨</strong>
+                    <span class="tag">1 章</span>
+                    <span class="tag tag-alias">含别名 1</span>
+                    <span class="tag tag-ok">保留</span>
+                    
+                    
+                </td>
+                <td class="quote">的少女叹了口气，曼倚危栏，剥葱似的指尖轻抚红鞘，刹时连长剑也变得迷离梦幻起来：“黄缨，你说我们死在这样的雨里好不好</td>
+                <td class="muted small">c0001</td>
+                <td>
+                    <form action="/workbench/people/decide" method="post" class="inline-form">
+                        <input type="hidden" name="name" value="黄缨">
+                        <input type="hidden" name="back" value="/workbench/people?filter=active">
+                        <button type="submit" name="decision" value="keep"
+                                class="btn btn-sm btn-ghost">保留</button>
+                        <button type="submit" name="decision" value="drop"
+                                class="btn btn-sm">忽略</button>
+                        <button type="submit" name="decision" value=""
+                                class="btn btn-sm btn-quiet">清除</button>
+                        <input type="text" name="aliasOf" list="person-names" value=""
+                               class="alias-input" spellcheck="false" placeholder="归并到…">
+                        <button type="submit" name="decision" value="alias" class="btn btn-sm">归并</button>
+                    </form>
+                </td>
+            </tr>
+            
+            </tbody>
+        </table>
+    </section>
+
+    <datalist id="person-names">
+        <option value="任宜紫"></option>
+        <option value="杜妆怜"></option>
+        <option value="染红霞"></option>
+        <option value="沐云色"></option>
+        <option value="狗子"></option>
+        <option value="碧湖"></option>
+        <option value="红霞"></option>
+        <option value="老台丞"></option>
+        <option value="老大娘"></option>
+        <option value="老太爷"></option>
+        <option value="莫殊色"></option>
+        <option value="萧谏纸"></option>
+        <option value="许缁衣"></option>
+        <option value="谈剑笏"></option>
+        <option value="采蓝"></option>
+        <option value="金钏"></option>
+        <option value="银雪"></option>
+        <option value="阿姊"></option>
+        <option value="韩雪色"></option>
+        <option value="魏无音"></option>
+        <option value="鹿别驾"></option>
+        <option value="鹿晏清"></option>
+        <option value="鹿真人"></option>
+        <option value="黄缨"></option>
+    </datalist>
+
+</main>
+</body>
+</html>

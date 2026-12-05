@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${pageTitle})}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar(${active})}"></header>
+
+<main class="wrap">
+
+    <section class="page-head">
+        <div>
+            <h1>关系</h1>
+            <p class="sub">
+                每条都带原文出处
+                <span class="dot">·</span>
+                出处只能证明「两人在这段里同时出现」，证明不了关系类型 —— 读不出来就否决
+            </p>
+        </div>
+    </section>
+
+    <nav th:replace="~{workbench/_nav :: nav(${tab})}"></nav>
+
+    <div th:if="${param.ok}" class="alert alert-ok" th:text="${param.ok[0]}"></div>
+    <div th:if="${param.error}" class="alert alert-error" th:text="${param.error[0]}"></div>
+
+    <section class="panel">
+        <form th:action="@{/workbench/relations}" method="get" class="field-row">
+            <div class="field">
+                <label for="kind">类型</label>
+                <select id="kind" name="kind" onchange="this.form.submit()">
+                    <option value="all" th:selected="${kind == 'all'}">全部类型</option>
+                    <option th:each="k : ${kinds}" th:value="${k}" th:text="${k}"
+                            th:selected="${kind == k}"></option>
+                </select>
+            </div>
+            <div class="field">
+                <label for="decision">判定</label>
+                <select id="decision" name="decision" onchange="this.form.submit()">
+                    <option value="active" th:selected="${decision == 'active'}">全部（不含已否决）</option>
+                    <option value="all" th:selected="${decision == 'all'}">连已否决一起</option>
+                    <option value="undecided" th:selected="${decision == 'undecided'}">未判定</option>
+                    <option value="conflict" th:selected="${decision == 'conflict'}">仅冲突（同一对多种类型）</option>
+                    <option value="confirm" th:selected="${decision == 'confirm'}">已确认</option>
+                    <option value="reject" th:selected="${decision == 'reject'}">已否决</option>
+                </select>
+            </div>
+            <div class="field">
+                <label>&nbsp;</label>
+                <button class="btn btn-primary" type="submit">筛选</button>
+            </div>
+        </form>
+        <p class="help">
+            共 <span th:text="${#lists.size(rows)}">0</span> 条
+            <span class="dot">·</span>
+            全库 <span th:text="${stats.relationCount}">22</span> 条，已确认 <span th:text="${stats.confirmedRelations}">0</span>，已否决 <span th:text="${stats.rejectedRelations}">0</span>，冲突 <span th:text="${stats.conflictRelations}">0</span> 条
+        </p>
+    </section>
+
+    <section class="panel">
+        <table class="table">
+            <thead>
+            <tr>
+                <th>甲</th>
+                <th>关系</th>
+                <th>乙</th>
+                <th>原文出处</th>
+                <th>章节</th>
+                <th>判定</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="r : ${rows}" th:classappend="${r.rejected} ? 'row-dropped' : ''">
+                <td><strong th:text="${r.from}">甲</strong></td>
+                <td>
+                    <span class="tag" th:classappend="'kind-' + ${r.kind}" th:text="${r.kind}">同门</span>
+                    <span class="tag tag-warn" th:if="${r.conflict}" title="同一对人物被抽出多种关系类型，留一条否决其余的">冲突</span>
+                    <span class="tag tag-ok" th:if="${r.confirmed}">确认</span>
+                    <span class="tag tag-drop" th:if="${r.rejected}">否决</span>
+                </td>
+                <td><strong th:text="${r.to}">乙</strong></td>
+                <td class="quote" th:text="${r.quote}">出处</td>
+                <td class="muted small" th:text="${r.chapter}">c0001</td>
+                <td>
+                    <form th:action="@{/workbench/relations/decide}" method="post" class="inline-form">
+                        <input type="hidden" name="key" th:value="${r.key}">
+                        <input type="hidden" name="back" th:value="${back}">
+                        <button type="submit" name="decision" value="confirm"
+                                class="btn btn-sm" th:classappend="${r.confirmed} ? 'btn-ghost' : ''">确认</button>
+                        <button type="submit" name="decision" value="reject"
+                                class="btn btn-sm" th:classappend="${r.rejected} ? 'btn-ghost' : ''">否决</button>
+                        <button type="submit" name="decision" value=""
+                                class="btn btn-sm btn-quiet" th:if="${r.confirmed or r.rejected}">清除</button>
+                    </form>
+                </td>
+            </tr>
+            <tr th:if="${#lists.isEmpty(rows)}">
+                <td colspan="6" class="empty">没有匹配的关系</td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+
+</main>
+</body>
+</html>

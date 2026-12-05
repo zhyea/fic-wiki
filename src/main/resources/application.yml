@@ -1,18 +1,16 @@
 spring:
+  profiles:
+    # 不带 --spring.profiles.active 时默认进本地工作台；显式指定 active 会覆盖它
+    default: studio
   main:
     web-application-type: none
     banner-mode: "off"
   application:
     name: novel-wiki
-  thymeleaf:
-    # 模板在项目 templates/ 下，由自定义 TemplateResolver 解析，不走 classpath
-    check-template-location: false
 
 wiki:
-  # 路径均相对工作目录
+  # 内容与产物路径相对工作目录；模板与静态资源在 jar 内（classpath）
   content-dir: content
-  templates-dir: templates
-  static-dir: static
   dist-dir: dist
   # 部署前缀：根路径用 "/"，GitHub Pages 项目页用 "/repo-name/"
   base-url: "/"
@@ -22,7 +20,9 @@ wiki:
   strict: true
   ollama:
     base-url: http://127.0.0.1:11434
-    model: qwen3.8:27b
+    # 27b/30b 级别的权重（17~24GB）在 16GB 笔记本显卡上无法启动，
+    # 只有 gpt-oss:20b（13.8GB）能全量进显存并跑到 ~69 tok/s，实测于 2026-12-05。
+    model: gpt-oss:20b
     num-ctx: 8192
     temperature: 0.1
     num-predict: 2000
@@ -32,4 +32,4 @@ wiki:
 logging:
   level:
     root: warn
-    com.novelwiki: info
+    org.chobit.ficwiki: info

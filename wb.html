@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>工作台 · fic-wiki</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+<style>
+  [x-cloak] { display: none !important; }
+  body { font-family: ui-sans-serif, system-ui, "Segoe UI", "Microsoft YaHei", sans-serif; }
+  .tk { font-variant-numeric: tabular-nums; }
+  .inp { @apply px-2 py-1 text-sm rounded-lg border border-slate-300 bg-white outline-none; }
+  .inp:focus { @apply border-indigo-400 ring-2 ring-indigo-100; }
+</style>
+</head>
+<body class="bg-slate-50 text-slate-800" x-data="wb()" x-cloak>
+
+<header class="bg-white border-b border-slate-200 sticky top-0 z-20">
+  <div class="max-w-6xl mx-auto px-6">
+    <div class="py-3 flex items-center justify-between gap-4">
+      <div class="flex items-baseline gap-3">
+        <h1 class="text-lg font-semibold tracking-tight">妖刀记 · fic-wiki</h1>
+        <span class="text-xs text-slate-400">本地工作台</span>
+      </div>
+      <div class="flex items-center gap-3 text-xs text-slate-400">
+        <span>记忆 <span class="text-slate-500">已启用</span></span>
+        <span class="text-slate-300">|</span>
+        <span x-text="data.generatedAt"></span>
+      </div>
+    </div>
+    <nav class="flex gap-1 -mb-px overflow-x-auto">
+      <template x-for="t in tabs" :key="t.key">
+        <button @click="setTab(t.key)"
+                class="px-3 py-2 text-sm border-b-2 whitespace-nowrap transition-colors"
+                :class="tab === t.key
+                  ? 'border-indigo-500 text-indigo-600 font-medium'
+                  : 'border-transparent text-slate-500 hover:text-slate-700'">
+          <span x-text="t.label"></span>
+          <span class="ml-1 text-xs text-slate-400 tk" x-text="t.count"></span>
+        </button>
+      </template>
+    </nav>
+  </div>
+</header>
+
+<!-- toast -->
+<div x-show="toast" x-transition
+     class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-lg text-sm shadow-lg"
+     :class="toast && toast.bad ? 'bg-rose-600 text-white' : 'bg-slate-800 text-white'"
+     x-text="toast && toast.text" x-cloak></div>
+
+<main class="max-w-6xl mx-auto px-6 py-6">
+
+  <!-- ============================ 总览 ============================ -->
+  <section x-show="tab === 'overview'" class="space-y-6">
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div class="bg-white rounded-xl border border-slate-200 p-4">
+        <div class="text-xs text-slate-500">折数</div>
+        <div class="mt-1 text-2xl font-semibold tk" x-text="data.stats.chapterCount"></div>
+        <div class="mt-1 text-xs text-slate-400"><span x-text="data.stats.volumeCount"></span> 卷 · <span x-text="fmt(data.stats.totalWords)"></span> 字</div>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-4">
+        <div class="text-xs text-slate-500">抽取进度</div>
+        <div class="mt-1 text-2xl font-semibold tk">
+          <span x-text="data.stats.extractedChapters"></span><span class="text-sm text-slate-400"> / <span x-text="data.stats.chapterCount"></span></span>
+        </div>
+        <div class="mt-2 h-1.5 bg-slate-100 rounded-full overflow-hidden">
+          <div class="h-full bg-emerald-500" :style="`width:${data.stats.extractPercent}%`"></div>
+        </div>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-4">
+        <div class="text-xs text-slate-500">候证人名</div>
+        <div class="mt-1 text-2xl font-semibold tk" x-text="data.stats.peopleCount"></div>
+        <div class="mt-1 text-xs text-slate-400">其中仅 1 章 <span x-text="data.stats.singleChapterPeople"></span></div>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-4">
+        <div class="text-xs text-slate-500">关系</div>
+        <div class="mt-1 text-2xl font-semibold tk" x-text="data.stats.relationCount"></div>
+        <div class="mt-1 text-xs text-slate-400">门禁剔除 <span x-text="data.stats.rejectedTotal"></span> 条</div>
+      </div>
+    </div>
+
+    <div class="grid md:grid-cols-3 gap-4">
+      <div class="bg-white rounded-xl border border-slate-200 p-4">
+        <div class="text-sm font-medium">人工判定</div>
+        <ul class="mt-3 space-y-2 text-sm">
+          <li class="flex justify-between"><span class="text-slate-500">已保留</span><span class="tk font-medium" x-text="data.stats.keptPeople"></span></li>
+          <li class="flex justify-between"><span class="text-slate-500">已忽略</span><span class="tk font-medium" x-text="data.stats.droppedPeople"></span></li>
+          <li class="flex justify-between"><span class="text-slate-500">已归并别名</span><span class="tk font-medium" x-text="data.stats.aliasPeople"></span></li>
+          <li class="flex justify-between"><span class="text-slate-500">已审章节</span><span class="tk font-medium" x-text="data.stats.reviewedChapters"></span></li>
+        </ul>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-4">
+        <div class="text-sm font-medium">当前模型</div>
+        <div class="mt-3 space-y-1 text-sm">
+          <div class="font-mono text-xs bg-slate-50 rounded px-2 py-1" x-text="data.settings.model"></div>
+          <div class="text-xs text-slate-500" x-text="data.settings.baseUrl"></div>
+          <div class="text-xs text-slate-400">
+            num_ctx <span class="tk" x-text="data.settings.numCtx"></span> ·
+            num_predict <span class="tk" x-text="data.settings.numPredict"></span> ·
+            分块 <span class="tk" x-text="data.settings.chunkChars"></span>
+          </div>
+          <button @click="setTab('settings')" class="mt-2 text-xs text-indigo-600 hover:underline">去改配置 →</button>
+        </div>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-4">
+        <div class="text-sm font-medium">管线</div>
+        <ol class="mt-3 space-y-1.5 text-xs text-slate-600">
+          <li>① import — txt → content/chapters</li>
+          <li>② extract — 章节 → content/_ai/local</li>
+          <li>③ 人工判定 — 本页写 content/_review</li>
+          <li>④ merge — 判定 → content/wiki（待做）</li>
+          <li>⑤ build — 词条 → dist（待做）</li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================ 章节 ============================ -->
+  <section x-show="tab === 'chapters'" class="bg-white rounded-xl border border-slate-200">
+    <div class="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center gap-2">
+      <h2 class="text-sm font-medium mr-auto">章节</h2>
+      <input x-model="q" @input.debounce.500ms="saveUi()" type="search" placeholder="搜索折名 / id" class="inp w-52">
+      <select x-model="volume" @change="saveUi()" class="inp">
+        <option value="all">全部卷</option>
+        <template x-for="v in data.volumes" :key="v">
+          <option :value="String(v)" x-text="'第 ' + v + ' 卷'"></option>
+        </template>
+      </select>
+      <select x-model="status" @change="saveUi()" class="inp">
+        <option value="all">全部状态</option>
+        <option value="done">已抽取</option>
+        <option value="todo">未抽取</option>
+        <option value="reviewed">已人工过目</option>
+        <option value="unreviewed">未过目</option>
+      </select>
+    </div>
+    <div class="px-5 py-2 text-xs text-slate-400 border-b border-slate-100">共 <span class="tk" x-text="filtered.length"></span> 条</div>
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm">
+        <thead class="text-xs text-slate-500 bg-slate-50">
+          <tr>
+            <th class="text-left font-medium px-5 py-2">#</th>
+            <th class="text-left font-medium px-2 py-2">折</th>
+            <th class="text-left font-medium px-2 py-2">折名</th>
+            <th class="text-right font-medium px-2 py-2">字数</th>
+            <th class="text-right font-medium px-2 py-2">人名</th>
+            <th class="text-right font-medium px-2 py-2">关系</th>
+            <th class="text-center font-medium px-5 py-2">已过目</th>
+          </tr>
+        </thead>
+        <tbody>
+          <template x-for="c in filtered" :key="c.id">
+            <tr class="border-t border-slate-100 hover:bg-slate-50" :class="c.reviewed ? 'bg-emerald-50/30' : ''">
+              <td class="px-5 py-2 text-slate-400 tk" x-text="c.order"></td>
+              <td class="px-2 py-2 whitespace-nowrap text-slate-500" x-text="c.label"></td>
+              <td class="px-2 py-2">
+                <a :href="'/chapters/' + c.id" class="hover:text-indigo-600" x-text="c.title"></a>
+              </td>
+              <td class="px-2 py-2 text-right tk text-slate-600" x-text="fmt(c.words)"></td>
+              <td class="px-2 py-2 text-right tk" x-text="c.extracted ? c.characters : '—'"></td>
+              <td class="px-2 py-2 text-right tk" x-text="c.extracted ? c.relations : '—'"></td>
+              <td class="px-5 py-2 text-center">
+                <input type="checkbox" :checked="c.reviewed" @change="markReviewed(c, $event.target.checked)"
+                       class="w-4 h-4 rounded border-slate-300 text-emerald-600 align-middle">
+              </td>
+            </tr>
+          </template>
+          <tr x-show="filtered.length === 0">
+            <td colspan="7" class="px-5 py-10 text-center text-sm text-slate-400">没有匹配的章节</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ============================ 人物 ============================ -->
+  <section x-show="tab === 'people'" class="bg-white rounded-xl border border-slate-200">
+    <div class="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center gap-2">
+      <h2 class="text-sm font-medium mr-auto">人物</h2>
+      <span class="text-xs text-slate-400 hidden md:inline">保留 / 忽略 / 归并别名，判定立刻落盘</span>
+      <input x-model="personQuery" @input.debounce.500ms="saveUi()" type="search" placeholder="搜索人名 / 出处" class="inp w-52">
+      <select x-model="personFilter" @change="saveUi()" class="inp">
+        <option value="all">全部</option>
+        <option value="multi">≥2 章</option>
+        <option value="single">仅 1 章</option>
+        <option value="undecided">未判定</option>
+        <option value="dropped">已忽略</option>
+      </select>
+    </div>
+    <div class="px-5 py-2 text-xs text-slate-400 border-b border-slate-100">
+      共 <span class="tk" x-text="filteredPeople.length"></span> 人（已按记忆归并）
+    </div>
+    <div class="divide-y divide-slate-100">
+      <template x-for="p in filteredPeople" :key="p.name">
+        <div class="px-5 py-3 hover:bg-slate-50">
+          <div class="flex items-start gap-3">
+            <div class="w-8 h-8 shrink-0 rounded-lg flex items-center justify-center text-xs font-medium"
+                 :class="badgeClass(p.decision)" x-text="p.name.slice(0,1)"></div>
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-sm font-medium" x-text="p.name"></span>
+                <span class="text-xs px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 tk" x-text="p.count + ' 章'"></span>
+                <span x-show="p.mergedFrom > 0" class="text-xs px-1.5 py-0.5 rounded bg-violet-50 text-violet-600 tk"
+                      x-text="'含别名 ' + p.mergedFrom"></span>
+                <span x-show="p.decision === 'keep'" class="text-xs px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700">保留</span>
+                <span x-show="p.decision === 'drop'" class="text-xs px-1.5 py-0.5 rounded bg-slate-200 text-slate-500">忽略</span>
+                <span x-show="p.decision === 'alias'" class="text-xs px-1.5 py-0.5 rounded bg-violet-50 text-violet-700"
+                      x-text="'→ ' + p.aliasOf"></span>
+              </div>
+              <div class="mt-0.5 text-xs text-slate-500 leading-relaxed" x-text="p.quote"></div>
+              <div class="mt-1 text-[11px] text-slate-400 tk" x-text="p.chapters.slice(0, 6).join(' · ') + (p.chapters.length > 6 ? ' …' : '')"></div>
+            </div>
+            <div class="shrink-0 flex flex-col items-end gap-1">
+              <div class="flex gap-1">
+                <button @click="decidePerson(p.name, 'keep')" class="px-2 py-0.5 text-xs rounded border"
+                        :class="p.decision === 'keep' ? 'border-emerald-300 bg-emerald-50 text-emerald-700' : 'border-slate-200 text-slate-500 hover:border-emerald-300'">保留</button>
+                <button @click="decidePerson(p.name, 'drop')" class="px-2 py-0.5 text-xs rounded border"
+                        :class="p.decision === 'drop' ? 'border-slate-400 bg-slate-100 text-slate-700' : 'border-slate-200 text-slate-500 hover:border-slate-400'">忽略</button>
+                <button @click="openAlias(p.name)" class="px-2 py-0.5 text-xs rounded border"
+                        :class="p.decision === 'alias' ? 'border-violet-300 bg-violet-50 text-violet-700' : 'border-slate-200 text-slate-500 hover:border-violet-300'">别名</button>
+                <button x-show="p.decision" @click="decidePerson(p.name, '')" class="px-2 py-0.5 text-xs rounded border border-slate-200 text-slate-400 hover:text-slate-600">清除</button>
+              </div>
+              <div x-show="aliasFor === p.name" class="flex gap-1 mt-1">
+                <input x-model="aliasTarget" list="person-names" placeholder="归并到" class="inp w-28">
+                <button @click="confirmAlias(p.name)" class="px-2 py-0.5 text-xs rounded bg-violet-600 text-white">确定</button>
+                <button @click="aliasFor = null" class="px-2 py-0.5 text-xs rounded border border-slate-200 text-slate-500">取消</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </template>
+      <div x-show="filteredPeople.length === 0" class="px-5 py-10 text-center text-sm text-slate-400">没有匹配的人名</div>
+    </div>
+    <datalist id="person-names">
+      <template x-for="p in data.people" :key="p.name">
+        <option :value="p.name"></option>
+      </template>
+    </datalist>
+  </section>
+
+  <!-- ============================ 关系 ============================ -->
+  <section x-show="tab === 'relations'" class="bg-white rounded-xl border border-slate-200">
+    <div class="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center gap-2">
+      <h2 class="text-sm font-medium mr-auto">关系</h2>
+      <span class="text-xs text-slate-400 hidden md:inline">出处是原文逐字片段，读不出来就否决</span>
+      <select x-model="rkind" class="inp">
+        <option value="all">全部类型</option>
+        <template x-for="k in kinds" :key="k"><option :value="k" x-text="k"></option></template>
+      </select>
+      <select x-model="rfilter" class="inp">
+        <option value="all">全部判定</option>
+        <option value="undecided">未判定</option>
+        <option value="confirm">已确认</option>
+        <option value="reject">已否决</option>
+      </select>
+    </div>
+    <div class="px-5 py-2 text-xs text-slate-400 border-b border-slate-100">共 <span class="tk" x-text="filteredRelations.length"></span> 条</div>
+    <div class="divide-y divide-slate-100">
+      <template x-for="r in filteredRelations" :key="r.key + r.chapter">
+        <div class="px-5 py-3 hover:bg-slate-50">
+          <div class="flex items-center gap-2 text-sm flex-wrap">
+            <span class="font-medium" x-text="r.from"></span>
+            <span class="text-xs px-1.5 py-0.5 rounded" :class="kindClass(r.kind)" x-text="r.kind"></span>
+            <span class="font-medium" x-text="r.to"></span>
+            <span class="ml-auto text-xs text-slate-400 tk" x-text="r.chapter"></span>
+            <button @click="decideRelation(r.key, 'confirm')" class="px-2 py-0.5 text-xs rounded border"
+                    :class="r.decision === 'confirm' ? 'border-emerald-300 bg-emerald-50 text-emerald-700' : 'border-slate-200 text-slate-500 hover:border-emerald-300'">确认</button>
+            <button @click="decideRelation(r.key, 'reject')" class="px-2 py-0.5 text-xs rounded border"
+                    :class="r.decision === 'reject' ? 'border-rose-300 bg-rose-50 text-rose-700' : 'border-slate-200 text-slate-500 hover:border-rose-300'">否决</button>
+            <button x-show="r.decision" @click="decideRelation(r.key, '')" class="px-2 py-0.5 text-xs rounded border border-slate-200 text-slate-400">清除</button>
+          </div>
+          <div class="mt-1 text-xs text-slate-500 leading-relaxed" x-text="r.quote"></div>
+        </div>
+      </template>
+      <div x-show="filteredRelations.length === 0" class="px-5 py-10 text-center text-sm text-slate-400">没有匹配的关系</div>
+    </div>
+  </section>
+
+  <!-- ============================ 设置 ============================ -->
+  <section x-show="tab === 'settings'" class="space-y-4">
+    <div class="bg-white rounded-xl border border-slate-200">
+      <div class="px-5 py-4 border-b border-slate-100">
+        <h2 class="text-sm font-medium">模型与抽取参数</h2>
+        <p class="mt-1 text-xs text-slate-400">
+          保存后立即对下一次 <code class="px-1 bg-slate-100 rounded">extract</code> 生效，无需重启。
+        </p>
+      </div>
+      <div class="px-5 py-4 grid md:grid-cols-2 gap-4">
+        <label class="block">
+          <span class="text-xs text-slate-500">Ollama 地址</span>
+          <input x-model="form.baseUrl" class="inp mt-1 w-full" placeholder="http://127.0.0.1:11434">
+        </label>
+        <label class="block">
+          <span class="text-xs text-slate-500">模型</span>
+          <div class="mt-1 flex gap-2">
+            <select x-model="form.model" class="inp flex-1">
+              <template x-for="m in models" :key="m.name">
+                <option :value="m.name" x-text="m.name + '  (' + m.size + ')'"></option>
+              </template>
+              <option :value="form.model" x-show="!models.some(m => m.name === form.model)"
+                      x-text="form.model + '  (当前)'"></option>
+            </select>
+            <button @click="loadModels()" class="px-3 py-1 text-xs rounded-lg border border-slate-300 text-slate-600 hover:border-indigo-400"
+                    x-text="probing ? '探测中…' : '探测'"></button>
+          </div>
+        </label>
+        <label class="block">
+          <span class="text-xs text-slate-500">num_ctx</span>
+          <input x-model.number="form.numCtx" type="number" class="inp mt-1 w-full">
+        </label>
+        <label class="block">
+          <span class="text-xs text-slate-500">num_predict（输出上限，含推理段）</span>
+          <input x-model.number="form.numPredict" type="number" class="inp mt-1 w-full">
+        </label>
+        <label class="block">
+          <span class="text-xs text-slate-500">temperature</span>
+          <input x-model.number="form.temperature" type="number" step="0.05" class="inp mt-1 w-full">
+        </label>
+        <label class="block">
+          <span class="text-xs text-slate-500">分块字数 chunk-chars</span>
+          <input x-model.number="form.chunkChars" type="number" class="inp mt-1 w-full">
+        </label>
+        <label class="block">
+          <span class="text-xs text-slate-500">keep_alive</span>
+          <input x-model="form.keepAlive" class="inp mt-1 w-full" placeholder="20m">
+        </label>
+        <label class="block">
+          <span class="text-xs text-slate-500">超时（秒）</span>
+          <input x-model.number="form.timeoutSeconds" type="number" class="inp mt-1 w-full">
+        </label>
+      </div>
+      <div class="px-5 py-3 border-t border-slate-100 flex items-center gap-3">
+        <button @click="saveSettings()" class="px-4 py-1.5 text-sm rounded-lg bg-indigo-600 text-white hover:bg-indigo-700"
+                x-text="saving ? '保存中…' : '保存配置'"></button>
+        <button @click="resetForm()" class="px-3 py-1.5 text-sm rounded-lg border border-slate-300 text-slate-600">还原</button>
+        <span class="text-xs text-slate-400" x-text="'配置文件：' + data.settings.configPath"></span>
+      </div>
+    </div>
+
+    <div class="bg-white rounded-xl border border-slate-200 p-5">
+      <h2 class="text-sm font-medium">记忆文件</h2>
+      <p class="mt-2 text-xs text-slate-500 leading-relaxed">
+        人工判定存在 <code class="px-1 bg-slate-100 rounded">content/_review/memory.yml</code>，
+        与抽取结果解耦 —— 重抽不会覆盖。可以直接用编辑器改，刷新即生效。
+      </p>
+    </div>
+  </section>
+
+  <footer class="text-xs text-slate-400 py-6">
+    本地工作台 · 只监听 127.0.0.1 · 记忆与配置均落项目目录
+  </footer>
+</main>
+
+<script type="application/json" id="wb-init">{"generatedAt":"2026-12-05 10:35","stats":{"chapterCount":130,"volumeCount":26,"totalWords":1705682,"extractedChapters":1,"extractPercent":0.8,"peopleCount":24,"singleChapterPeople":24,"relationCount":22,"rejectedTotal":14,"reviewedChapters":0,"keptPeople":0,"droppedPeople":0,"aliasPeople":1},"volumes":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26],"chapters":[{"id":"c0001","label":"第一折","title":"寄魂妖刀四大剑门","volume":1,"order":1,"words":14195,"extracted":true,"characters":26,"relations":22,"rejected":14,"reviewed":false,"note":""},{"id":"c0002","label":"第二折","title":"残兵之殇风雨断肠","volume":1,"order":2,"words":10849,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0003","label":"第三折","title":"万劫不复祸起青苎","volume":1,"order":3,"words":17766,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0004","label":"第四折","title":"不堪闻剑幽凝赤眼","volume":1,"order":4,"words":27195,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0005","label":"第五折","title":"剑罡通天地母神箭","volume":1,"order":5,"words":10178,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0006","label":"第六折","title":"虽死犹生烽火绝地","volume":2,"order":6,"words":12009,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0007","label":"第七折","title":"红螺之内牵肠之丝","volume":2,"order":7,"words":11654,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0008","label":"第八折","title":"通幽曲径正邪一宗","volume":2,"order":8,"words":10123,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0009","label":"第九折","title":"英雄梦醒夺舍龙息","volume":2,"order":9,"words":9714,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0010","label":"第十折","title":"狂歌策马十步一杀","volume":2,"order":10,"words":9026,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0011","label":"第十一折","title":"虎风烟举疏影横塘","volume":3,"order":11,"words":14471,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0012","label":"第十二折","title":"暗香浮影无双将门","volume":3,"order":12,"words":10613,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0013","label":"第十三折","title":"姑射真仙空林夜鬼","volume":3,"order":13,"words":11022,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0014","label":"第十四折","title":"烹割有道响屧凌波","volume":3,"order":14,"words":15295,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0015","label":"第十五折","title":"东海一傻刀舞八荒","volume":3,"order":15,"words":17028,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0016","label":"第十六折","title":"逾子之墙明栈秋霜","volume":4,"order":16,"words":15912,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0017","label":"第十七折","title":"蛛网天裂刀中城皇","volume":4,"order":17,"words":14755,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0018","label":"第十八折","title":"北关七日国破家亡","volume":4,"order":18,"words":10668,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0019","label":"第十九折","title":"九幽泉下快斩无双","volume":4,"order":19,"words":10176,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0020","label":"第二十折","title":"漱云朱蜜紫蝶采香","volume":4,"order":20,"words":11325,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0021","label":"第二十一折","title":"流霞春戏祸起青衣","volume":5,"order":21,"words":13523,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0022","label":"第二十二折","title":"小雪初晴红颜心机","volume":5,"order":22,"words":10527,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0023","label":"第二十三折","title":"恍惚梦觉昨夕今夕","volume":5,"order":23,"words":12979,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0024","label":"第二十四折","title":"剑出正气鹭立寒汀","volume":5,"order":24,"words":13884,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0025","label":"第二十五折","title":"焰折虎翼雷轨天行","volume":5,"order":25,"words":14765,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0026","label":"第二十六折","title":"险关易渡，悉断红尘","volume":6,"order":26,"words":14690,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0027","label":"第二十七折","title":"环刀夜炼，铸月补天","volume":6,"order":27,"words":10620,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0028","label":"第二十八折","title":"蛇虺当道，落羽分霄","volume":6,"order":28,"words":13263,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0029","label":"第二十九折","title":"过山黄貉，牵机赤血","volume":6,"order":29,"words":16850,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0030","label":"第三十折","title":"背水一战，深溪同途","volume":6,"order":30,"words":13596,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0031","label":"第三十一折","title":"天罗宝典，五艳妍心","volume":7,"order":31,"words":15079,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0032","label":"第三十二折","title":"荒山古院，梨花暴雨","volume":7,"order":32,"words":15091,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0033","label":"第三十三折","title":"佛入东海，阿顶山门","volume":7,"order":33,"words":12364,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0034","label":"第三十四折","title":"十方转经，越浦凤仪","volume":7,"order":34,"words":11223,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0035","label":"第三十五折","title":"合鼎同火，授胎截气","volume":7,"order":35,"words":14153,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0036","label":"第三十六折","title":"乌衣暗行，别开蹊径","volume":8,"order":36,"words":12604,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0037","label":"第三十七折","title":"婆娑三千，子夜邪眼","volume":8,"order":37,"words":13295,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0038","label":"第三十八折","title":"既成心魔，蛇穴曝踪","volume":8,"order":38,"words":14263,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0039","label":"第三十九折","title":"腿似蝎尾，气若雷卫","volume":8,"order":39,"words":12097,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0040","label":"第四十折","title":"鬼手薜荔，集恶三冥","volume":8,"order":40,"words":12476,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0041","label":"第四一折","title":"思见身中，照蜮冥途","volume":9,"order":41,"words":11470,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0042","label":"第四二折","title":"神令役鬼，投名血书","volume":9,"order":42,"words":12141,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0043","label":"第四三折","title":"此间少年，三才一晤","volume":9,"order":43,"words":13273,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0044","label":"第四四折","title":"迷踪梵宇，天降佛图","volume":9,"order":44,"words":12266,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0045","label":"第四五折","title":"蓬门有盗，花径人无","volume":9,"order":45,"words":12907,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0046","label":"第四十六折","title":"雪股采心，截蝉玉露","volume":10,"order":46,"words":13772,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0047","label":"第四十七折","title":"青娥结草，宝刀神术","volume":10,"order":47,"words":12871,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0048","label":"第四十八折","title":"见景而悟，相忘江湖","volume":10,"order":48,"words":13174,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0049","label":"第四十九折","title":"断鹤续凫，天涎雷鼓","volume":10,"order":49,"words":11897,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0050","label":"第五十折","title":"一水之恩，枣花几度","volume":10,"order":50,"words":9844,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0051","label":"第五一折","title":"残针刺血，花庭玉树","volume":11,"order":51,"words":12158,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0052","label":"第五二折","title":"谁曰五绝，庄筌暗入","volume":11,"order":52,"words":12393,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0053","label":"第五三折","title":"鹊巢鸠据，虚室开椟","volume":11,"order":53,"words":11640,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0054","label":"第五四折","title":"凝眸往恨，红索娇雏","volume":11,"order":54,"words":13162,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0055","label":"第五五折","title":"蓝田窃玉，还君明珠","volume":11,"order":55,"words":13095,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0056","label":"第五六折","title":"势崩太华，剑如青灯","volume":12,"order":56,"words":12231,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0057","label":"第五十七折","title":"用无所用，虎嗣龙承","volume":12,"order":57,"words":10662,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0058","label":"第五十八折","title":"云屏雨幕玉壑箫声","volume":12,"order":58,"words":13038,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0059","label":"第五九折","title":"五蛇为辅，不令而行","volume":12,"order":59,"words":12654,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0060","label":"第六十折","title":"良人安在，夜困长亭","volume":12,"order":60,"words":15235,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0061","label":"第六一折","title":"夜战三方，虚危之杖","volume":13,"order":61,"words":12200,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0062","label":"第六二折","title":"偷梁换柱，血涌流觞","volume":13,"order":62,"words":12981,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0063","label":"第六三折","title":"玄嚣八阵，伊梦黄粱","volume":13,"order":63,"words":11076,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0064","label":"第六四折","title":"虎爪催心，春盈喜幛","volume":13,"order":64,"words":11278,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0065","label":"第六五折","title":"他生缘会，何舆阮郎","volume":13,"order":65,"words":12057,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0066","label":"第六六折","title":"石髓有尚，青鸟伏形","volume":14,"order":66,"words":11832,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0067","label":"第六七折","title":"法眼由心，馈君殊礼","volume":14,"order":67,"words":12350,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0068","label":"第六八折","title":"火融冰消，玉洁何守","volume":14,"order":68,"words":12539,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0069","label":"第六九折","title":"天佛降世，兆现玄鳞天佛降世？","volume":14,"order":69,"words":13809,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0070","label":"第七十折","title":"鞭长莫及、避坑落井","volume":14,"order":70,"words":12560,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0071","label":"第七一折","title":"三尸化无虚镜断肠","volume":15,"order":71,"words":12228,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0072","label":"第七二折","title":"长街血战无可救亡","volume":15,"order":72,"words":14230,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0073","label":"第七三折","title":"天资恶剑盈贯罪商","volume":15,"order":73,"words":14869,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0074","label":"第七四折","title":"世间至恶青梅绕窗","volume":15,"order":74,"words":14142,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0075","label":"第七五折","title":"虫豸偷香一生所望","volume":15,"order":75,"words":12604,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0076","label":"第七六折","title":"圣愚不肖，鱼烂而亡","volume":16,"order":76,"words":13734,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0077","label":"第七七折","title":"宜在上位，提借锋芒","volume":16,"order":77,"words":12883,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0078","label":"第七八折","title":"为谁减枝，刹那空华","volume":16,"order":78,"words":13117,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0079","label":"第七九折","title":"风停柳岸，映日朱阳","volume":16,"order":79,"words":12566,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0080","label":"第八十折","title":"火元之精，化修罗场","volume":16,"order":80,"words":13923,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0081","label":"第八一折","title":"夜麝蹄香，燕惊风雨","volume":17,"order":81,"words":13039,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0082","label":"第八二折","title":"兽伏而出蛇蝎心计","volume":17,"order":82,"words":11583,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0083","label":"第八十三折","title":"灵剑穿心腹生火齐","volume":17,"order":83,"words":13683,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0084","label":"第八四折","title":"苍天欲赐衡门倖（xing）子","volume":17,"order":84,"words":12565,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0085","label":"第八五折","title":"品幽合卺(jin)谁日可杀","volume":17,"order":85,"words":13409,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0086","label":"第八十六折","title":"孰为牙爪，孰为骨梁","volume":18,"order":86,"words":12892,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0087","label":"第八十七折","title":"于征不信，自入罟网","volume":18,"order":87,"words":13074,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0088","label":"第八十八折","title":"至诚无碍，心若镜台","volume":18,"order":88,"words":13924,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0089","label":"第八十九折","title":"幽深金帐，啸月青狼","volume":18,"order":89,"words":12365,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0090","label":"第九十折","title":"刀似蚕覆，唤子如殇","volume":18,"order":90,"words":14662,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0091","label":"第九一折","title":"投瓜报琚，人鬼殊异","volume":19,"order":91,"words":13451,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0092","label":"第九二折","title":"君何有私，丁邪酉惧","volume":19,"order":92,"words":14076,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0093","label":"第九三折","title":"一泪映红妆，怜月照影","volume":19,"order":93,"words":13728,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0094","label":"第九四折","title":"故国应在，蟾魄依稀","volume":19,"order":94,"words":15901,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0095","label":"第九五折","title":"一蒲轮替宗，隔世违命","volume":19,"order":95,"words":10797,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0096","label":"第九六折","title":"驱民为剑，刀血翼扬","volume":20,"order":96,"words":13978,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0097","label":"第九七折","title":"绿柳迷阵，樱庭分香","volume":20,"order":97,"words":13262,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0098","label":"第九八折","title":"天机暗覆，问道锋狂","volume":20,"order":98,"words":13499,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0099","label":"第九九折","title":"世无所制，圣佛遗愓","volume":20,"order":99,"words":11881,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0100","label":"第一百折","title":"离缘而聚，凝琼霜华","volume":20,"order":100,"words":13925,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0101","label":"第百零一折","title":"剑与君同，以心传心","volume":21,"order":101,"words":12468,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0102","label":"第百零二折","title":"翼爪劫余，馈子千金","volume":21,"order":102,"words":14315,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0103","label":"第百零三折","title":"本我无相，佛映琉璃","volume":21,"order":103,"words":13256,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0104","label":"第百零四折","title":"千夫所视，刃淬锋极","volume":21,"order":104,"words":13147,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0105","label":"第百零五折","title":"颠鸾锦榻，如不胜衣","volume":21,"order":105,"words":12852,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0106","label":"第百零六折","title":"天仗风甫，八寒阴域","volume":22,"order":106,"words":12433,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0107","label":"第百零七折","title":"义无反顾，其逾千钧","volume":22,"order":107,"words":16282,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0108","label":"第百零八折","title":"凝功锁脉，蚁聚蜗争","volume":22,"order":108,"words":15080,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0109","label":"第百零九折","title":"坛宇论战，慈悲喜舍","volume":22,"order":109,"words":11429,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0110","label":"第百一十折","title":"奔雷殒日，明镜高悬","volume":22,"order":110,"words":13518,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0111","label":"第百十一折","title":"飞鸢下水，当者无畏","volume":23,"order":111,"words":13501,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0112","label":"第百十二折","title":"鼎天剑脉，伐毛洗髓","volume":23,"order":112,"words":16176,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0113","label":"第百十三折","title":"难陀现首，代战者谁","volume":23,"order":113,"words":13569,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0114","label":"第百十四折","title":"九诀三易，起手无回","volume":23,"order":114,"words":13630,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0115","label":"第百十五折","title":"皇律清夷，鸟散鱼溃","volume":23,"order":115,"words":9580,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0116","label":"第百十六折","title":"天工昭邈，破魂血剑","volume":24,"order":116,"words":12431,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0117","label":"第百十七折","title":"千里秋毫，洿池罟现","volume":24,"order":117,"words":12838,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0118","label":"第百十八折","title":"自反而缩，惊才绝艳","volume":24,"order":118,"words":14125,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0119","label":"第百十九折","title":"永言俱实，微尘洞见","volume":24,"order":119,"words":13629,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0120","label":"第百二十折","title":"秋叶几回，疑愁片片","volume":24,"order":120,"words":12407,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0121","label":"第百廿一折","title":"重泉有罅，福祸自生","volume":25,"order":121,"words":12205,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0122","label":"第百廿二折","title":"何为卿狂，丽藻华菱","volume":25,"order":122,"words":13265,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0123","label":"第百廿三折","title":"梦外冰凝，古石含菁","volume":25,"order":123,"words":13506,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0124","label":"第百廿四折","title":"明珂胜雪，朱紫交竞","volume":25,"order":124,"words":15559,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0125","label":"第百廿五折","title":"玉宇巍峨，牙骨盈坑","volume":25,"order":125,"words":11467,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0126","label":"第百廿六折","title":"岂不同悔，共语今朝","volume":26,"order":126,"words":13112,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0127","label":"第百廿七折","title":"鳞翮之化，室迩人遥","volume":26,"order":127,"words":15787,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0128","label":"第百廿八折","title":"真龙一怒，上彻云表","volume":26,"order":128,"words":13951,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0129","label":"第百廿九折","title":"玉骨冰肌，谁从赭汗","volume":26,"order":129,"words":13536,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""},{"id":"c0130","label":"第百三十折","title":"子夜飞遁，鸿鹄鸣高","volume":26,"order":130,"words":12757,"extracted":false,"characters":0,"relations":0,"rejected":0,"reviewed":false,"note":""}],"people":[{"name":"任宜紫","quote":"掌门人十几年来净闭关，八年前偶一出停，便收了任宜紫那个贼贱丫头做嫡传弟子，还指派了专门的丫鬟和老妈子服侍","count":1,"chapters":["c0001"],"decision":"","aliasOf":"","note":"","mergedFrom":0},{"name":"杜妆怜","quote":"人所皆知，水月停轩的当代掌门“红颜冷剑”杜妆怜只有三位入室弟子，第四院菱舟香院的闺阁镜台迄今仍无主人","count":1,"chapters":["c0001"],"decision":"","aliasOf":"","note":"","mergedFrom":0},{"name":"染红霞","quote":"菱舟香院那头层层戒备，更有被暱称为“红姐”的二掌院“万里枫江”染红霞坐镇，黄缨平日大老远瞥见这位督课严格、冷言冷面的掌院师姊，便慌忙绕路避开，此际却反而觉得心安","count":1,"chapters":["c0001"],"decision":"","aliasOf":"","note":"","mergedFrom":0},{"name":"沐云色","quote":"种种迹证所指，这几桩大案似是指剑奇宫“琴、棋、书、画”四绝居末的“丹青一笔”沐云色所为","count":1,"chapters":["c0001"],"decision":"","aliasOf":"","note":"","mergedFrom":0},{"name":"狗子","quote":"她还住黄泥沟老窝子的时候，家里有九个兄弟姊妹，连吃饭都要争抢：隔壁狗子他妈可怜她一个女娃儿抢不过，瘦得乳脐贴背，不时偷偷带进自家的灶房，塞半张麵饼、剩俩饽饽什么","count":1,"chapters":["c0001"],"decision":"","aliasOf":"","note":"","mergedFrom":0},{"name":"碧湖","quote":"碧湖她","count":1,"chapters":["c0001"],"decision":"","aliasOf":"","note":"","mergedFrom":0},{"name":"红霞","quote":"菱舟香院那头层层戒备，更有被暱称为“红姐”的二掌院“万里枫江”染红霞坐镇，黄缨平日大老远瞥见这位督课严格、冷言冷面的掌院师姊，便慌忙绕路避开，此际却反而觉得心安","count":1,"chapters":["c0001"],"decision":"","aliasOf":"","note":"","mergedFrom":0},{"name":"老台丞","quote":"势力，明争暗斗，无日无之，恩与怨俱是一笔烂帐，算也算不清：若非还顾忌着埋皇剑塚的老台丞萧谏纸，冲突早已爆发","count":1,"chapters":["c0001"],"decision":"","aliasOf":"","note":"","mergedFrom":0},{"name":"老大娘","quote":"舍黄缨麵饼吃的老大娘很伤心，终日以泪洗面，从此一大家子果真倒了楣：老太爷、狗子几兄弟接二连三的走，老大娘却始终拖了口气儿，瞎婆子守着窗牖破落的祖厝与疯癫女儿，左","count":1,"chapters":["c0001"],"decision":"","aliasOf":"","note":"","mergedFrom":0},{"name":"老太爷","quote":"舍黄缨麵饼吃的老大娘很伤心，终日以泪洗面，从此一大家子果真倒了楣：老太爷、狗子几兄弟接二连三的走，老大娘却始终拖了口气儿，瞎婆子守着窗牖破落的祖厝与疯癫女儿，左","count":1,"chapters":["c0001"],"decision":"","aliasOf":"","note":"","mergedFrom":0},{"name":"莫殊色","quote":"指剑奇宫之主“九曜皇衣”韩雪色最是爱惜羽毛，当下派遣四绝行三的“铭碑破帖”莫殊色前往调查，岂料一去近旬，居然也杳如黄鹤","count":1,"chapters":["c0001"],"decision":"","aliasOf":"","note":"","mergedFrom":0},{"name":"萧谏纸","quote":"明争暗斗，无日无之，恩与怨俱是一笔烂帐，算也算不清：若非还顾忌着埋皇剑塚的老台丞萧谏纸，冲突早已爆发","count":1,"chapters":["c0001"],"decision":"","aliasOf":"","note":"","mergedFrom":0},{"name":"许缁衣","quote":"许缁衣叹了口气，望着庙里摇晃的炬焰微微出神","count":1,"chapters":["c0001"],"decision":"","aliasOf":"","note":"","mergedFrom":0},{"name":"谈剑笏","quote":"越过笼荫人影望去，在大殿另一头，埋皇剑塚的副台丞“朝天金锁”谈剑笏蚕眉蹙紧，紫膛阔面上虽无表情，额际却有汗光，显然心思也转到了同一处","count":1,"chapters":["c0001"],"decision":"","aliasOf":"","note":"","mergedFrom":0},{"name":"采蓝","quote":"黄缨轻舐唇瓣，抚着右眼眼角的小痣，笑容薄有几分衅意：“我说咱们家的采蓝姑娘成天寻死觅活的，莫不是跟哪个名门俏郎君好过啦，此生无有憾恨了呗","count":1,"chapters":["c0001"],"decision":"","aliasOf":"","note":"","mergedFrom":0},{"name":"金钏","quote":"“大师姊，我带金钏、银雪去外头瞧一瞧","count":1,"chapters":["c0001"],"decision":"","aliasOf":"","note":"","mergedFrom":0},{"name":"银雪","quote":"“大师姊，我带金钏、银雪去外头瞧一瞧","count":1,"chapters":["c0001"],"decision":"","aliasOf":"","note":"","mergedFrom":0},{"name":"阿姊","quote":"狗子他阿姊老骂她“贼贱丫”那神气活像瞧着阴沟里的小猫小狗，从过家家一直骂到出嫁","count":1,"chapters":["c0001"],"decision":"","aliasOf":"","note":"","mergedFrom":0},{"name":"韩雪色","quote":"指剑奇宫之主“九曜皇衣”韩雪色最是爱惜羽毛，当下派遣四绝行三的“铭碑破帖”莫殊色前往调查，岂料一去近旬，居然也杳如黄鹤","count":1,"chapters":["c0001"],"decision":"","aliasOf":"","note":"","mergedFrom":0},{"name":"魏无音","quote":"朗吟声里，“渌水琴魔”魏无音跨过朱漆高槛，手拈长鬓，一双斜飞凤目迸出精光，眼角深痕如刻，密逾蛛吐","count":1,"chapters":["c0001"],"decision":"","aliasOf":"","note":"","mergedFrom":0},{"name":"鹿别驾","quote":"这名中年道人鹿别驾，正是观海天门的四位副掌教之一，人称“剑府登临”在门中的地位仅次於掌教“披羽神剑”鹤着衣，平时出入都是八僮八侍的排场，颐指气使惯了，几时听得这","count":1,"chapters":["c0001"],"decision":"","aliasOf":"","note":"","mergedFrom":0},{"name":"鹿晏清","quote":"观海天门素与奇宫不睦，此番死了六名弟子，其中还包括鹿别驾的义子鹿晏清，鹿别驾再也吞不下这口气，点齐东海百观数千道众杀上龙庭山九蟠口，欲讨还公道，几乎酿成一场惨烈","count":1,"chapters":["c0001"],"decision":"","aliasOf":"","note":"","mergedFrom":0},{"name":"鹿真人","quote":"“剑史”研考诸门剑艺如治经史，谈剑笏一见那人断息留命的徵兆，不觉一凛，抱拳道：“鹿真人，可否让我一观令徒伤势","count":1,"chapters":["c0001"],"decision":"","aliasOf":"","note":"","mergedFrom":0},{"name":"黄缨","quote":"的少女叹了口气，曼倚危栏，剥葱似的指尖轻抚红鞘，刹时连长剑也变得迷离梦幻起来：“黄缨，你说我们死在这样的雨里好不好","count":1,"chapters":["c0001"],"decision":"","aliasOf":"","note":"","mergedFrom":1}],"relations":[{"key":"韩雪色|莫殊色|主仆","from":"韩雪色","to":"莫殊色","kind":"主仆","quote":"指剑奇宫之主“九曜皇衣”韩雪色最是爱惜羽毛，当下派遣四绝行三的“铭碑破帖”莫殊色前往调查，岂料一去近旬，居然也杳如黄鹤","chapter":"c0001","decision":"","note":""},{"key":"鹿别驾|鹿晏清|主仆","from":"鹿别驾","to":"鹿晏清","kind":"主仆","quote":"观海天门素与奇宫不睦，此番死了六名弟子，其中还包括鹿别驾的义子鹿晏清，鹿别驾再也吞不下这口气，点齐东海百观数千道众杀上龙庭山九蟠口，欲讨还公道，几乎酿成一场惨烈恶斗","chapter":"c0001","decision":"","note":""},{"key":"金钏|红霞|同门","from":"金钏","to":"红霞","kind":"同门","quote":"金钏、银雪是师父捡回来的一对双胞胎，原本打算让她们照料师父起居，后来却赏给了宜紫做丫鬟，她与红霞都不赞成，但终究还是顺了师父的意思","chapter":"c0001","decision":"","note":""},{"key":"金钏|银雪|同门","from":"金钏","to":"银雪","kind":"同门","quote":"金钏、银雪是师父捡回来的一对双胞胎，原本打算让她们照料师父起居，后来却赏给了宜紫做丫鬟，她与红霞都不赞成，但终究还是顺了师父的意思","chapter":"c0001","decision":"","note":""},{"key":"银雪|红霞|同门","from":"银雪","to":"红霞","kind":"同门","quote":"金钏、银雪是师父捡回来的一对双胞胎，原本打算让她们照料师父起居，后来却赏给了宜紫做丫鬟，她与红霞都不赞成，但终究还是顺了师父的意思","chapter":"c0001","decision":"","note":""},{"key":"黄缨|采蓝|同门","from":"黄缨","to":"采蓝","kind":"同门","quote":"黄缨轻舐唇瓣，抚着右眼眼角的小痣，笑容薄有几分衅意：“我说咱们家的采蓝姑娘成天寻死觅活的，莫不是跟哪个名门俏郎君好过啦，此生无有憾恨了呗","chapter":"c0001","decision":"confirm","note":""},{"key":"红霞|杜妆怜|师徒","from":"红霞","to":"杜妆怜","kind":"师徒","quote":"她的三名亲传弟子年纪轻轻，却都是四大剑门的响亮字号：二弟子染红霞武功卓绝，代师传艺逾七载，谁都知道“万里枫江”染红霞是水月门中最难缠的敌手。老三任宜紫十五岁上便代师参加十年一度的四门论剑大会，於朱城山指天台顶与三大剑门的首脑各对一招：剑上虽无定论，三人却一致公认杜妆怜是东海最具眼光的师匠，授徒的本领当世无双","chapter":"c0001","decision":"","note":""},{"key":"许缁衣|杜妆怜|师徒","from":"许缁衣","to":"杜妆怜","kind":"师徒","quote":"有件逸闻一直在东海道武林间流传，为人津津乐道：即使许缁衣从未要求，但只要有她的场合，其余三大剑门之人绝不饮酒，这是连其师杜妆怜都不曾有过的特殊礼遇","chapter":"c0001","decision":"","note":""},{"key":"谈剑笏|魏无音|敌对","from":"谈剑笏","to":"魏无音","kind":"敌对","quote":"谈剑笏哑口无言，魏无音却一迳冷笑","chapter":"c0001","decision":"","note":""},{"key":"谈剑笏|鹿别驾|敌对","from":"谈剑笏","to":"鹿别驾","kind":"敌对","quote":"鹿别驾明摆着是来捉拿凶手的，而魏无音坚信得意弟子不会无故逞凶，欲防观海天门挟怨灭口。谈剑笏早有预感，就怕沐云色现身之际，便是盟约破裂之时：谁知妖刀未至，两派冲突已然爆发","chapter":"c0001","decision":"","note":""},{"key":"谈剑笏|沐云色|敌对","from":"谈剑笏","to":"沐云色","kind":"敌对","quote":"谈剑笏早有预感，就怕沐云色现身之际，便是盟约破裂之时：谁知妖刀未至，两派冲突已然爆发","chapter":"c0001","decision":"","note":""},{"key":"魏无音|鹿别驾|敌对","from":"魏无音","to":"鹿别驾","kind":"敌对","quote":"鹿别驾明摆着是来捉拿凶手的，而魏无音坚信得意弟子不会无故逞凶，欲防观海天门挟怨灭口","chapter":"c0001","decision":"","note":""},{"key":"鹿别驾|沐云色|敌对","from":"鹿别驾","to":"沐云色","kind":"敌对","quote":"鹿别驾明摆着是来捉拿凶手的，而魏无音坚信得意弟子不会无故逞凶，欲防观海天门挟怨灭口。谈剑笏早有预感，就怕沐云色现身之际，便是盟约破裂之时：谁知妖刀未至，两派冲突已然爆发","chapter":"c0001","decision":"","note":""},{"key":"鹿别驾|魏无音|敌对","from":"鹿别驾","to":"魏无音","kind":"敌对","quote":"天际雷电一闪，只见魏无音踞於殿外一株光秃秃的半死槐树之上，并未走远。鹿别驾大袖一挥，又是二十八人跃出殿外，仰头阴笑道：“我这‘群魔束形大阵’，能困倍数於己的高手","chapter":"c0001","decision":"","note":""},{"key":"黄缨|采蓝|敌对","from":"黄缨","to":"采蓝","kind":"敌对","quote":"黄缨觉得老大娘挺可怜，然而一想起那夜落剪的滑顺手感，仍不觉轻笑出声，旁人都当她傻了。她从不后悔剪了那一地乌溜溜的发：这会儿，看谁才是贼贱丫！可采蓝不行","chapter":"c0001","decision":"","note":""},{"key":"谈剑笏|许缁衣|盟友","from":"谈剑笏","to":"许缁衣","kind":"盟友","quote":"一旁的谈剑笏、许缁衣闻之色变，眼见插手无门，谈剑笏急得大叫：“鹿真人","chapter":"c0001","decision":"","note":""},{"key":"狗子|阿姊|血亲","from":"狗子","to":"阿姊","kind":"血亲","quote":"狗子他阿姊老骂她“贼贱丫”那神气活像瞧着阴沟里的小猫小狗，从过家家一直骂到出嫁","chapter":"c0001","decision":"","note":""},{"key":"老太爷|老大娘|血亲","from":"老太爷","to":"老大娘","kind":"血亲","quote":"舍黄缨麵饼吃的老大娘很伤心，终日以泪洗面，从此一大家子果真倒了楣：老太爷、狗子几兄弟接二连三的走，老大娘却始终拖了口气儿，瞎婆子守着窗牖破落的祖厝与疯癫女儿，左邻右舍都避得老远","chapter":"c0001","decision":"","note":""},{"key":"许缁衣|金钏|血亲","from":"许缁衣","to":"金钏","kind":"血亲","quote":"许缁衣静静打量着这一切，谁也看不出她优雅淡漠的外表之下，究竟在盘算着什么。“大师姊，我带金钏、银雪去外头瞧一瞧","chapter":"c0001","decision":"","note":""},{"key":"许缁衣|银雪|血亲","from":"许缁衣","to":"银雪","kind":"血亲","quote":"许缁衣静静打量着这一切，谁也看不出她优雅淡漠的外表之下，究竟在盘算着什么。“大师姊，我带金钏、银雪去外头瞧一瞧","chapter":"c0001","decision":"","note":""},{"key":"金钏|银雪|血亲","from":"金钏","to":"银雪","kind":"血亲","quote":"“大师姊，我带金钏、银雪去外头瞧一瞧","chapter":"c0001","decision":"","note":""},{"key":"阿姊|狗子|血亲","from":"阿姊","to":"狗子","kind":"血亲","quote":"黄缨跟着母亲到狗子家贺喜，阿姊看都没看她一眼，一迳忙着拣布做衣裳","chapter":"c0001","decision":"","note":""}],"settings":{"baseUrl":"http://127.0.0.1:11434","model":"gpt-oss:20b","numCtx":8192,"temperature":0.1,"numPredict":2000,"chunkChars":1800,"keepAlive":"20m","timeoutSeconds":900,"configPath":"D:\\MyDevelop\\JDevelop\\workspace\\fic-wiki\\config\\studio.yml","configExists":true,"configModified":"2026-12-05 10:34"},"ui":{"tab":"overview","volume":"all","query":"","personQuery":"","personFilter":"all"}}</script>
+<script>
+const INIT = JSON.parse(document.getElementById('wb-init').textContent);
+
+const KIND_CLASS = {
+  '血亲': 'bg-rose-50 text-rose-700',
+  '师徒': 'bg-amber-50 text-amber-700',
+  '同门': 'bg-sky-50 text-sky-700',
+  '盟友': 'bg-emerald-50 text-emerald-700',
+  '主仆': 'bg-slate-100 text-slate-600',
+  '恋慕': 'bg-pink-50 text-pink-700',
+  '敌对': 'bg-orange-50 text-orange-700',
+  '宿敌': 'bg-red-100 text-red-700'
+};
+
+function wb() {
+  const ui = INIT.ui || {};
+  return {
+    data: INIT,
+    kinds: ["血亲","师徒","同门","盟友","主仆","恋慕","敌对","宿敌"],
+    models: [],
+    probing: false,
+    saving: false,
+    toast: null,
+    aliasFor: null,
+    aliasTarget: '',
+
+    tab: ui.tab || 'overview',
+    q: ui.query || '',
+    volume: ui.volume || 'all',
+    status: 'all',
+    personQuery: ui.personQuery || '',
+    personFilter: ui.personFilter || 'all',
+    rkind: 'all',
+    rfilter: 'all',
+
+    form: {
+      baseUrl: INIT.settings.baseUrl,
+      model: INIT.settings.model,
+      numCtx: INIT.settings.numCtx,
+      numPredict: INIT.settings.numPredict,
+      temperature: INIT.settings.temperature,
+      chunkChars: INIT.settings.chunkChars,
+      keepAlive: INIT.settings.keepAlive,
+      timeoutSeconds: INIT.settings.timeoutSeconds
+    },
+
+    init() {
+      this.loadModels(true);
+    },
+
+    get tabs() {
+      const s = this.data.stats;
+      return [
+        { key: 'overview',  label: '总览', count: '' },
+        { key: 'chapters',  label: '章节', count: s.chapterCount },
+        { key: 'people',    label: '人物', count: s.peopleCount },
+        { key: 'relations', label: '关系', count: s.relationCount },
+        { key: 'settings',  label: '设置', count: '' }
+      ];
+    },
+
+    get filtered() {
+      const q = this.q.trim().toLowerCase();
+      return this.data.chapters.filter(c => {
+        if (this.volume !== 'all' && String(c.volume) !== this.volume) return false;
+        if (this.status === 'done' && !c.extracted) return false;
+        if (this.status === 'todo' && c.extracted) return false;
+        if (this.status === 'reviewed' && !c.reviewed) return false;
+        if (this.status === 'unreviewed' && c.reviewed) return false;
+        if (!q) return true;
+        return (c.label + c.title + c.id).toLowerCase().includes(q);
+      });
+    },
+
+    get filteredPeople() {
+      const q = this.personQuery.trim().toLowerCase();
+      return this.data.people.filter(p => {
+        if (this.personFilter === 'multi' && p.count < 2) return false;
+        if (this.personFilter === 'single' && p.count !== 1) return false;
+        if (this.personFilter === 'undecided' && p.decision) return false;
+        if (this.personFilter === 'dropped' && p.decision !== 'drop') return false;
+        if (!q) return true;
+        return p.name.toLowerCase().includes(q) || (p.quote || '').toLowerCase().includes(q);
+      });
+    },
+
+    get filteredRelations() {
+      return this.data.relations.filter(r => {
+        if (this.rkind !== 'all' && r.kind !== this.rkind) return false;
+        if (this.rfilter === 'undecided' && r.decision) return false;
+        if (this.rfilter === 'confirm' && r.decision !== 'confirm') return false;
+        if (this.rfilter === 'reject' && r.decision !== 'reject') return false;
+        return true;
+      });
+    },
+
+    fmt(n) { return (n || 0).toLocaleString('zh-CN'); },
+    kindClass(k) { return KIND_CLASS[k] || 'bg-slate-100 text-slate-600'; },
+    badgeClass(d) {
+      if (d === 'keep') return 'bg-emerald-100 text-emerald-700';
+      if (d === 'drop') return 'bg-slate-200 text-slate-400';
+      if (d === 'alias') return 'bg-violet-100 text-violet-700';
+      return 'bg-slate-100 text-slate-600';
+    },
+
+    setTab(key) { this.tab = key; this.saveUi(); },
+
+    notify(text, bad) {
+      this.toast = { text, bad: !!bad };
+      clearTimeout(this._toastTimer);
+      this._toastTimer = setTimeout(() => { this.toast = null; }, 2600);
+    },
+
+    async post(url, body) {
+      try {
+        const resp = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body || {})
+        });
+        return await resp.json();
+      } catch (e) {
+        this.notify('请求失败：' + e.message, true);
+        return { ok: false };
+      }
+    },
+
+    async decidePerson(name, decision, aliasOf) {
+      const res = await this.post('/api/workbench/person',
+        { name, decision, aliasOf: aliasOf || '', note: '' });
+      if (res.ok) {
+        this.data = res.payload;
+        this.notify(decision ? '已记录判定：' + name : '已清除判定：' + name);
+        this.aliasFor = null;
+      } else {
+        this.notify(res.error || '保存失败', true);
+      }
+    },
+
+    openAlias(name) {
+      this.aliasFor = name;
+      const p = this.data.people.find(x => x.name === name);
+      this.aliasTarget = (p && p.aliasOf) || '';
+    },
+
+    async confirmAlias(name) {
+      const target = (this.aliasTarget || '').trim();
+      if (!target) { this.notify('请填归并到谁', true); return; }
+      if (target === name) { this.notify('不能归并到自己', true); return; }
+      await this.decidePerson(name, 'alias', target);
+    },
+
+    async decideRelation(key, decision) {
+      const res = await this.post('/api/workbench/relation', { key, decision, note: '' });
+      if (res.ok) { this.data = res.payload; this.notify(decision ? '已记录关系判定' : '已清除关系判定'); }
+      else { this.notify(res.error || '保存失败', true); }
+    },
+
+    async markReviewed(chapter, reviewed) {
+      const res = await this.post('/api/workbench/chapter',
+        { id: chapter.id, reviewed, note: chapter.note || '' });
+      if (res.ok) { this.data = res.payload; }
+      else { this.notify(res.error || '保存失败', true); }
+    },
+
+    saveUi() {
+      clearTimeout(this._uiTimer);
+      this._uiTimer = setTimeout(() => {
+        this.post('/api/workbench/ui', {
+          tab: this.tab, volume: this.volume, query: this.q,
+          personQuery: this.personQuery, personFilter: this.personFilter
+        });
+      }, 600);
+    },
+
+    async loadModels(silent) {
+      this.probing = !silent;
+      try {
+        const resp = await fetch('/api/workbench/models');
+        const res = await resp.json();
+        this.models = res.models || [];
+        if (!silent && !res.ok) this.notify(res.error || '探测失败', true);
+      } catch (e) {
+        if (!silent) this.notify('探测失败：' + e.message, true);
+      } finally {
+        this.probing = false;
+      }
+    },
+
+    resetForm() {
+      const s = this.data.settings;
+      this.form = {
+        baseUrl: s.baseUrl, model: s.model, numCtx: s.numCtx,
+        numPredict: s.numPredict, temperature: s.temperature,
+        chunkChars: s.chunkChars, keepAlive: s.keepAlive, timeoutSeconds: s.timeoutSeconds
+      };
+      this.notify('已还原为当前生效配置');
+    },
+
+    async saveSettings() {
+      this.saving = true;
+      const res = await this.post('/api/workbench/settings', this.form);
+      this.saving = false;
+      if (res.ok) {
+        this.data.settings = res.settings;
+        this.notify('配置已保存，下一次抽取生效');
+      } else {
+        this.notify((res.errors || [res.error]).join('；'), true);
+      }
+    }
+  };
+}
+</script>
+</body>
+</html>

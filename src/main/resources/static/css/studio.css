@@ -1137,3 +1137,101 @@ code {
         grid-template-columns: minmax(0, 1fr);
     }
 }
+
+/* ---------------------------------------------------------------- 工作台 */
+
+.subnav {
+    margin: 0 0 16px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--line);
+}
+
+.btn-sm {
+    padding: 4px 10px;
+    font-size: 12px;
+    border-radius: 6px;
+}
+
+.btn-quiet {
+    border-color: var(--line);
+    color: var(--muted);
+    background: #fff;
+}
+
+.inline-form {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin: 0;
+}
+
+.alias-input {
+    width: 108px;
+    padding: 4px 8px;
+    border: 1px solid var(--line-strong);
+    border-radius: 6px;
+    font-size: 12px;
+    font-family: inherit;
+    color: var(--text);
+}
+
+.alias-input:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+.tag {
+    display: inline-block;
+    padding: 1px 7px;
+    margin-left: 6px;
+    border-radius: 20px;
+    background: #F0F2F5;
+    color: var(--muted);
+    font-size: 11.5px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.tag-ok {
+    background: var(--ok-soft);
+    color: var(--ok);
+}
+
+.tag-drop {
+    background: #EDEFF2;
+    color: #8A9099;
+}
+
+.tag-alias {
+    background: #F1EDFB;
+    color: #5B45A8;
+}
+
+/* 冲突：同一对人物被抽出多种关系类型，等人裁 —— 用暖色提示，不用红色报警 */
+.tag-warn {
+    background: #FDF1E2;
+    color: #A8630E;
+}
+
+.row-dropped td {
+    opacity: .45;
+}
+
+.quote {
+    color: #4B5563;
+    font-size: 12.5px;
+    line-height: 1.5;
+    max-width: 420px;
+}
+
+/* 8 种关系类型的配色，与关系图的图例保持一致 */
+.kind-血亲 { background: #FBE9EC; color: #A32338; }
+.kind-师徒 { background: #FDF3E2; color: #8A5F00; }
+.kind-同门 { background: #E8F2FB; color: #1B5C8C; }
+.kind-盟友 { background: var(--ok-soft); color: var(--ok); }
+.kind-主仆 { background: #EDEFF2; color: #4B5563; }
+.kind-恋慕 { background: #FCEBF3; color: #9B2E64; }
+.kind-敌对 { background: #FDF0E3; color: #9A5410; }
+.kind-宿敌 { background: #F9E3E1; color: #8C2A22; }

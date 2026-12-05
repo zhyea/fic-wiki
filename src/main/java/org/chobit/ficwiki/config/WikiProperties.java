@@ -7,8 +7,6 @@ import java.nio.file.Path;
 @ConfigurationProperties(prefix = "wiki")
 public record WikiProperties(
         String contentDir,
-        String templatesDir,
-        String staticDir,
         String distDir,
         String baseUrl,
         boolean publishChapters,
@@ -34,14 +32,6 @@ public record WikiProperties(
 
     public Path distPath() {
         return Path.of(distDir).toAbsolutePath().normalize();
-    }
-
-    public Path templatesPath() {
-        return Path.of(templatesDir).toAbsolutePath().normalize();
-    }
-
-    public Path staticPath() {
-        return Path.of(staticDir).toAbsolutePath().normalize();
     }
 
     public record Ollama(

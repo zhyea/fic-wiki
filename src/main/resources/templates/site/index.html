@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${pageTitle} + ' · ' + ${novelTitle}">总览</title>
+    <link rel="stylesheet" th:href="${base} + 'assets/site.css'">
+</head>
+<body>
+
+<div class="topbar">
+    <div class="inner">
+        <a class="brand" th:href="${base} + 'index.html'" th:text="${novelTitle}">小说</a>
+        <span class="author" th:text="${author}"></span>
+        <span class="nav">人物词条</span>
+    </div>
+</div>
+
+<main class="wrap">
+
+    <section class="page-head">
+        <h1 th:text="${novelTitle} + ' · 人物志'">人物志</h1>
+        <p class="sub">以原文为唯一依据：每条关系都带出处，出处可回查。未标「草稿」的词条表示已人工过目。</p>
+    </section>
+
+    <ul class="stats">
+        <li>词条<strong th:text="${#lists.size(entities)}">0</strong></li>
+        <li>章数<strong th:text="${chapterCount}">0</strong></li>
+        <li>字数<strong th:text="${#numbers.formatInteger(totalWords, 1, 'COMMA')}">0</strong></li>
+    </ul>
+
+    <section class="panel">
+        <h2>人物<span class="count" th:text="'共 ' + ${#lists.size(entities)} + ' 位，按关系多少排序'"></span></h2>
+        <div class="cards">
+            <a class="card" th:each="c : ${entities}"
+               th:href="${c.href}" th:classappend="${c.draft} ? 'draft' : ''">
+                <div class="name" th:text="${c.title}">人物</div>
+                <div class="meta">
+                    <span th:if="${c.degree > 0}" th:text="${c.degree} + ' 条关系'">0 条关系</span>
+                    <span th:if="${c.degree == 0}">暂无关系</span>
+                    <span th:if="${c.firstAppear != null and !c.firstAppear.isEmpty()}" th:text="' · 首见 ' + ${c.firstAppear}"></span>
+                </div>
+            </a>
+        </div>
+        <p class="empty" th:if="${#lists.isEmpty(entities)}">还没有词条。先跑 merge 生成草稿。</p>
+    </section>
+
+    <footer>
+        <span th:text="${novelTitle} + ' · ' + ${author}">书名</span>
+        <span> · 本页为二次创作整理，不含原文正文；词条内容以原文可核对片段为准。</span>
+    </footer>
+
+</main>
+</body>
+</html>

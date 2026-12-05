@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${entity.title} + ' · ' + ${novelTitle}">词条</title>
+    <link rel="stylesheet" th:href="${base} + 'assets/site.css'">
+</head>
+<body>
+
+<div class="topbar">
+    <div class="inner">
+        <a class="brand" th:href="${base} + 'index.html'" th:text="${novelTitle}">小说</a>
+        <span class="author" th:text="${author}"></span>
+        <span class="nav"><a th:href="${base} + 'index.html'">全部人物</a></span>
+    </div>
+</div>
+
+<main class="wrap">
+
+    <section class="page-head">
+        <h1 th:text="${entity.title}">人物</h1>
+        <p class="sub">
+            <span th:if="${!aliasesText.isEmpty()}" th:text="'别名：' + ${aliasesText}"></span>
+            <span th:if="${!aliasesText.isEmpty() and firstAppearTitle != null and !firstAppearTitle.isEmpty()}"> · </span>
+            <span th:if="${firstAppearTitle != null and !firstAppearTitle.isEmpty()}">
+                首见
+                <a th:if="${firstAppearHref != null and !firstAppearHref.isEmpty()}" th:href="${firstAppearHref}" th:text="${firstAppearTitle}">第 1 折</a>
+                <span th:if="${firstAppearHref == null or firstAppearHref.isEmpty()}" class="ch" th:text="${firstAppearTitle}">第 1 折</span>
+            </span>
+            <span th:if="${!entity.published()}"> · <em>草稿：关系与出处未经人工逐条确认</em></span>
+        </p>
+    </section>
+
+    <section class="panel" th:if="${ego != null and !ego.isEmpty()}">
+        <h2>关系图<span class="count">点邻居卡片可切换中心</span></h2>
+        <div th:utext="${ego}"></div>
+    </section>
+
+    <section class="panel" th:if="${#lists.isEmpty(relations) and #lists.isEmpty(backlinks)}">
+        <h2>关系</h2>
+        <p class="empty">暂无关系记录。可能这个人只被提及过一次，或与别人的关系没能在原文里读出可核对的证据 —— 宁可空着，也不猜。</p>
+    </section>
+
+    <section class="panel" th:if="${!#lists.isEmpty(relations)}">
+        <h2>直接关系<span class="count" th:text="'共 ' + ${#lists.size(relations)} + ' 条'"></span></h2>
+        <ul class="rels">
+            <li th:each="r : ${relations}">
+                <a class="who" th:href="${r.href}" th:text="${r.name}">对方</a>
+                <span class="kind" th:classappend="'kind-' + ${r.kind}" th:text="${r.kind}">同门</span>
+                <span class="refs" th:if="${!#lists.isEmpty(r.chapters)}" th:text="'见 ' + ${#strings.listJoin(r.chapters, '、')}"></span>
+                <div class="quote" th:if="${r.quote != null and !r.quote.isEmpty()}" th:text="${r.quote}"></div>
+            </li>
+        </ul>
+    </section>
+
+    <section class="panel" th:if="${!#lists.isEmpty(backlinks)}">
+        <h2>被提及<span class="count">别人词条里写到他</span></h2>
+        <ul class="rels">
+            <li th:each="r : ${backlinks}">
+                <a class="who" th:href="${r.href}" th:text="${r.name}">对方</a>
+                <span class="kind" th:classappend="'kind-' + ${r.kind}" th:text="${r.kind}">同门</span>
+                <div class="quote" th:if="${r.quote != null and !r.quote.isEmpty()}" th:text="${r.quote}"></div>
+            </li>
+        </ul>
+    </section>
+
+    <section class="panel" th:if="${intro != null and !intro.isEmpty()}">
+        <h2>出处</h2>
+        <div class="prose" th:utext="${intro}"></div>
+    </section>
+
+    <section class="panel" th:if="${!#lists.isEmpty(sourceQuotes)}">
+        <h2>关系出处<span class="count">原文逐字片段，可回查</span></h2>
+        <ul class="quotes">
+            <li th:each="q : ${sourceQuotes}">
+                <span class="kind" th:classappend="'kind-' + ${q.kind}" th:text="${q.kind}">同门</span>
+                <strong th:text="' ' + ${q.target}"></strong>
+                <blockquote th:text="${q.quote}">原文</blockquote>
+                <span class="refs" th:if="${!#lists.isEmpty(q.chapters)}" th:text="'—— ' + ${#strings.listJoin(q.chapters, '、')}"></span>
+            </li>
+        </ul>
+    </section>
+
+    <footer>
+        <span th:text="${novelTitle} + ' · ' + ${author}">书名</span>
+        <span> · 本页为二次创作整理，引文仅用于核对关系，不代表原文立场。</span>
+    </footer>
+
+</main>
+</body>
+</html>

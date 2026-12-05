@@ -17,6 +17,7 @@
         </span>
     </a>
     <nav class="tabs">
+        <a th:href="@{/workbench}" th:classappend="${active == 'workbench'} ? 'on'">工作台</a>
         <a th:href="@{/}" th:classappend="${active == 'dashboard'} ? 'on'">总览</a>
         <a th:href="@{/chapters}" th:classappend="${active == 'chapters'} ? 'on'">章节</a>
         <a th:href="@{/volumes}" th:classappend="${active == 'volumes'} ? 'on'">卷结构</a>

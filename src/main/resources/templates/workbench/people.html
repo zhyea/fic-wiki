@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${pageTitle})}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar(${active})}"></header>
+
+<main class="wrap">
+
+    <section class="page-head">
+        <div>
+            <h1>人物</h1>
+            <p class="sub">
+                跨章聚合，按出现章数排序
+                <span class="dot">·</span>
+                只出现 1 章的多半是称谓或噪声
+                <span class="dot">·</span>
+                判定即时落盘
+            </p>
+        </div>
+    </section>
+
+    <nav th:replace="~{workbench/_nav :: nav(${tab})}"></nav>
+
+    <div th:if="${param.ok}" class="alert alert-ok" th:text="${param.ok[0]}"></div>
+    <div th:if="${param.error}" class="alert alert-error" th:text="${param.error[0]}"></div>
+
+    <section class="panel">
+        <form th:action="@{/workbench/people}" method="get" class="field-row">
+            <div class="field">
+                <label for="q">搜索人名 / 出处</label>
+                <input id="q" type="search" name="q" th:value="${q}" placeholder="黄缨" spellcheck="false">
+            </div>
+            <div class="field">
+                <label for="filter">范围</label>
+                <select id="filter" name="filter" onchange="this.form.submit()">
+                    <option value="active" th:selected="${filter == 'active'}">全部（不含已忽略）</option>
+                    <option value="all" th:selected="${filter == 'all'}">连已忽略一起</option>
+                    <option value="multi" th:selected="${filter == 'multi'}">≥2 章</option>
+                    <option value="single" th:selected="${filter == 'single'}">仅 1 章</option>
+                    <option value="undecided" th:selected="${filter == 'undecided'}">未判定</option>
+                    <option value="kept" th:selected="${filter == 'kept'}">已保留</option>
+                    <option value="dropped" th:selected="${filter == 'dropped'}">已忽略</option>
+                </select>
+            </div>
+            <div class="field">
+                <label>&nbsp;</label>
+                <button class="btn btn-primary" type="submit">筛选</button>
+            </div>
+        </form>
+        <p class="help">共 <span th:text="${#lists.size(rows)}">0</span> 人（已按记忆归并别名）</p>
+    </section>
+
+    <section class="panel">
+        <table class="table">
+            <thead>
+            <tr>
+                <th>人名</th>
+                <th>原文出处</th>
+                <th>出现章节</th>
+                <th>判定</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="p : ${rows}" th:classappend="${p.dropped} ? 'row-dropped' : ''">
+                <td>
+                    <strong th:text="${p.name}">黄缨</strong>
+                    <span class="tag" th:text="${p.count} + ' 章'">1 章</span>
+                    <span class="tag tag-alias" th:if="${p.mergedFrom > 0}"
+                          th:text="'含别名 ' + ${p.mergedFrom}">含别名 1</span>
+                    <span class="tag tag-ok" th:if="${p.kept}">保留</span>
+                    <span class="tag tag-drop" th:if="${p.dropped}">忽略</span>
+                    <span class="tag tag-alias" th:if="${p.alias}"
+                          th:text="'→ ' + ${p.aliasOf}">→ 本体</span>
+                </td>
+                <td class="quote" th:text="${p.quote}">出处</td>
+                <td class="muted small" th:text="${#strings.listJoin(p.chapters, ' · ')}">c0001</td>
+                <td>
+                    <form th:action="@{/workbench/people/decide}" method="post" class="inline-form">
+                        <input type="hidden" name="name" th:value="${p.name}">
+                        <input type="hidden" name="back" th:value="${back}">
+                        <button type="submit" name="decision" value="keep"
+                                class="btn btn-sm" th:classappend="${p.kept} ? 'btn-ghost' : ''">保留</button>
+                        <button type="submit" name="decision" value="drop"
+                                class="btn btn-sm" th:classappend="${p.dropped} ? 'btn-ghost' : ''">忽略</button>
+                        <button type="submit" name="decision" value=""
+                                class="btn btn-sm btn-quiet" th:if="${!#strings.isEmpty(p.decision)}">清除</button>
+                        <input type="text" name="aliasOf" list="person-names" value=""
+                               th:attr="placeholder=${p.alias ? p.aliasOf : '归并到…'}"
+                               class="alias-input" spellcheck="false">
+                        <button type="submit" name="decision" value="alias" class="btn btn-sm">归并</button>
+                    </form>
+                </td>
+            </tr>
+            <tr th:if="${#lists.isEmpty(rows)}">
+                <td colspan="4" class="empty">没有匹配的人名</td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+
+    <datalist id="person-names">
+        <option th:each="n : ${candidates}" th:value="${n}"></option>
+    </datalist>
+
+</main>
+</body>
+</html>

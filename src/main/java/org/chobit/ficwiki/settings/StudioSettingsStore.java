@@ -115,6 +115,9 @@ public class StudioSettingsStore {
         if (loaded.getNumPredict() > 0) {
             base.setNumPredict(loaded.getNumPredict());
         }
+        if (loaded.getChunkChars() > 0) {
+            base.setChunkChars(loaded.getChunkChars());
+        }
         if (notBlank(loaded.getKeepAlive())) {
             base.setKeepAlive(loaded.getKeepAlive());
         }
@@ -151,6 +154,9 @@ public class StudioSettingsStore {
         if (s.getNumPredict() < 64 || s.getNumPredict() > 32768) {
             errors.add("num_predict 需在 64 – 32768 之间");
         }
+        if (s.getChunkChars() < 400 || s.getChunkChars() > 8192) {
+            errors.add("分块字数需在 400 – 8192 之间");
+        }
         if (s.getTimeoutSeconds() < 10 || s.getTimeoutSeconds() > 7200) {
             errors.add("超时需在 10 – 7200 秒之间");
         }
@@ -177,11 +183,12 @@ public class StudioSettingsStore {
                 num-ctx: %d
                 temperature: %s
                 num-predict: %d
+                chunk-chars: %d
                 keep-alive: "%s"
                 timeout-seconds: %d
                 """.formatted(
                 esc(s.getBaseUrl()), esc(s.getModel()), s.getNumCtx(),
-                trimNumber(s.getTemperature()), s.getNumPredict(),
+                trimNumber(s.getTemperature()), s.getNumPredict(), s.getChunkChars(),
                 esc(s.getKeepAlive()), s.getTimeoutSeconds());
         Files.writeString(f, text, StandardCharsets.UTF_8);
         log.info("已保存模型配置: {}", f);

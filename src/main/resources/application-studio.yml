@@ -2,13 +2,8 @@ spring:
   main:
     web-application-type: servlet
   thymeleaf:
-    # 模板放项目根 templates/，与方案 §4 的仓库结构一致；这里不用 classpath
-    prefix: file:./templates/
-    suffix: .html
+    # 模板在 src/main/resources/templates（classpath），走 Spring Boot 默认解析路径
     cache: false
-  web:
-    resources:
-      static-locations: file:./static/
 
 server:
   # 只监听回环地址，不做鉴权也不对外暴露（方案 §6）
