@@ -148,28 +148,42 @@ code {
 }
 
 /* ---------------------------------------------------------------- 区导航
-   两级导航的第一级：工作台（生产） / 图书 Wiki（成品）。
-   第二级是 .zonebar，占满第二行，与上面的区切换不抢宽度。 */
+   两级导航：第一级是区（工作台=生产 / 图书 Wiki=成品），第二级是该区内的页面。
+
+   两级刻意用**两种语言**，否则看不出层级：
+     · 区   → 灰槽里的白色浮块（segmented control），强调"切换场景"
+     · 子项 → 下划线页签（无底色块），强调"同一场景里的第几页"
+   早先两级都用同一种淡蓝 pill，加上定高 58px 又把 second 行压到边框上，整片糊成一块。 */
 
 .topbar {
+    /* 定高 + flex-wrap 两行 = 二级导航溢出到边框外，被 header 的 border-bottom 压住。
+       改成自适应高度；顶部留白只在真的有第二行时加，否则单行页面（任务页）内容会偏下。 */
     flex-wrap: wrap;
-    row-gap: 8px;
+    height: auto;
+    min-height: 58px;
+    padding: 0 24px;
+    row-gap: 0;
+}
+
+.topbar:has(.zonebar) {
+    padding-top: 12px;
 }
 
 .zones {
     display: flex;
     gap: 2px;
     padding: 3px;
-    border-radius: 10px;
-    background: #EEF1F5;
+    border-radius: 9px;
+    background: #E9EDF2;
 }
 
 .zones .zone {
     padding: 5px 14px;
-    border-radius: 8px;
+    border-radius: 7px;
     color: var(--muted);
     font-size: 13px;
     font-weight: 500;
+    line-height: 1.4;
 }
 
 .zones .zone:hover {
@@ -181,14 +195,74 @@ code {
     background: var(--panel);
     color: var(--text);
     font-weight: 600;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, .08);
+    box-shadow: 0 1px 2px rgba(16, 24, 40, .10);
 }
 
+/*
+   二级页签与正文列对齐（.wrap 是 max-width 1180 + 左右 24），而不是铺到窗口边缘 ——
+   早先它左边顶在 24px、正文却从居中列开始，同一个页面两条左基准线，看着就是"错位"。
+   底部不留 padding：页签的下划线正好压在 header 的 border-bottom 上，像真的页签。
+*/
 .topbar .zonebar {
     flex-basis: 100%;
-    margin: 0;
-    padding-top: 8px;
-    border-top: 1px solid var(--line);
+    width: 100%;
+    max-width: 1180px;
+    margin: 6px auto 0;
+    padding: 0 24px;
+    gap: 2px;
+    height: 40px;
+    /* 文字压低、下划线贴底：页签的经典比例。居中会让文字离下划线 20px，像"飘在上面"。 */
+    align-items: flex-end;
+    /* 窄窗口下不折行（折行会破坏"下划线贴底"），改成横向滚动并隐藏滚动条。 */
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.topbar .zonebar::-webkit-scrollbar {
+    display: none;
+}
+
+.topbar .zonebar a {
+    position: relative;
+    display: flex;
+    align-items: flex-end;
+    padding: 0 14px 10px;
+    border-radius: 0;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.4;
+    transition: color .12s;
+}
+
+.topbar .zonebar a:first-child {
+    padding-left: 0;
+}
+
+.topbar .zonebar a:hover {
+    background: transparent;
+    color: var(--text);
+    text-decoration: none;
+}
+
+.topbar .zonebar a.on {
+    background: transparent;
+    color: var(--accent);
+    font-weight: 600;
+}
+
+.topbar .zonebar a.on::after {
+    content: "";
+    position: absolute;
+    left: 14px;
+    right: 14px;
+    bottom: 0;
+    height: 2px;
+    border-radius: 2px 2px 0 0;
+    background: var(--accent);
+}
+
+.topbar .zonebar a.on:first-child::after {
+    left: 0;
 }
 
 /* 切书器：长书名不能把导航挤走，所以限宽 + 省略 */
@@ -644,6 +718,37 @@ code {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 16px;
+}
+
+/*
+   列表页顶部的筛选条：搜索 → 下拉 → 确定按钮。
+   不能套 .field-row 的两列栅格 —— 三个 field 会折成两行，按钮独占一格又被 flex 拉满，
+   页面上就是一条半屏宽的蓝色长条。改成 flex：搜索吃掉剩余宽度，其余按内容宽，按钮保持原尺寸。
+*/
+.filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 12px;
+}
+
+.filter-bar .field {
+    flex: 0 0 auto;
+}
+
+/* 注意用 nth-of-type 而不是 :first-child —— 表单里第一个子元素是隐藏的 book 输入框，
+   :first-child 一个 .field 都匹配不到，搜索框就吃不到伸展宽度。 */
+.filter-bar .field:nth-of-type(1) {
+    flex: 1 1 240px;
+}
+
+.filter-bar .field select {
+    min-width: 150px;
+}
+
+.filter-bar .field > button {
+    width: auto;
+    white-space: nowrap;
 }
 
 .field label {
@@ -1243,10 +1348,19 @@ code {
 
 /* ---------------------------------------------------------------- 工作台 */
 
+/* 审稿三页的子导航（章节过目 / 人物判定 / 关系判定）：嵌在正文流里，用紧凑 pill。
+   底部那条 border-bottom 去掉了 —— 二级页签已经有一条通栏线，再来一条就是双线。 */
 .subnav {
-    margin: 0 0 16px;
-    padding-bottom: 10px;
-    border-bottom: 1px solid var(--line);
+    margin: 0 0 18px;
+    padding: 0;
+    border-bottom: none;
+    gap: 4px;
+}
+
+.subnav a {
+    padding: 5px 12px;
+    border-radius: 7px;
+    font-size: 12.5px;
 }
 
 .btn-sm {

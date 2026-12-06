@@ -28,7 +28,7 @@
     <div th:if="${param.error}" class="alert alert-error" th:text="${param.error[0]}"></div>
 
     <section class="panel">
-        <form th:action="@{/book/review/people}" method="get" class="field-row">
+        <form th:action="@{/book/review/people}" method="get" class="field-row filter-bar">
             <input type="hidden" name="book" th:value="${book?.code()}">
             <div class="field">
                 <label for="q">搜索人名 / 出处</label>
