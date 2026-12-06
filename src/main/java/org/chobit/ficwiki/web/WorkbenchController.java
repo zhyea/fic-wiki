@@ -1,6 +1,6 @@
 package org.chobit.ficwiki.web;
 
-import org.chobit.ficwiki.workbench.MemoryStore;
+import org.chobit.ficwiki.workbench.MemoryRepository;
 import org.chobit.ficwiki.workbench.WorkbenchService;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -12,7 +12,6 @@ import org.springframework.web.util.UriComponentsBuilder;
 import java.io.IOException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Path;
 
 /**
  * 工作台：Spring Boot 服务端渲染，表单提交 + 重定向（PRG）。
@@ -28,9 +27,9 @@ import java.nio.file.Path;
 public class WorkbenchController {
 
     private final WorkbenchService service;
-    private final MemoryStore memoryStore;
+    private final MemoryRepository memoryStore;
 
-    public WorkbenchController(WorkbenchService service, MemoryStore memoryStore) {
+    public WorkbenchController(WorkbenchService service, MemoryRepository memoryStore) {
         this.service = service;
         this.memoryStore = memoryStore;
     }
@@ -45,7 +44,7 @@ public class WorkbenchController {
         model.addAttribute("tab", "overview");
         model.addAttribute("stats", snapshot.stats());
         model.addAttribute("settings", service.settingsView());
-        model.addAttribute("memoryPath", memoryRelativePath());
+        model.addAttribute("memoryPath", memoryStore.describe());
         model.addAttribute("memoryExists", memoryStore.exists());
         return "workbench/overview";
     }
@@ -205,11 +204,5 @@ public class WorkbenchController {
 
     private static String secondParam(String path) {
         return path.endsWith("/relations") ? "decision" : "status";
-    }
-
-    private String memoryRelativePath() {
-        return Path.of("").toAbsolutePath().normalize()
-                .relativize(memoryStore.file().toAbsolutePath().normalize())
-                .toString().replace('\\', '/');
     }
 }

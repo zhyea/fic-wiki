@@ -44,6 +44,15 @@ class WorkbenchRedirectTest {
     }
 
     @Test
+    @DisplayName("没有查询串时路径也要完整保留，别退回工作台首页")
+    void keepsPathWithoutQuery() {
+        assertEquals("redirect:/workbench/people?ok=%E5%B7%B2%E8%AE%B0%E5%BD%95",
+                WorkbenchController.redirect("/workbench/people", "ok", "已记录"));
+        assertEquals("redirect:/workbench/people",
+                WorkbenchController.redirect("/workbench/people", "ok", ""));
+    }
+
+    @Test
     @DisplayName("回跳地址越界时退回工作台首页，避免开放重定向")
     void rejectsForeignBackTarget() {
         assertEquals("redirect:/workbench",

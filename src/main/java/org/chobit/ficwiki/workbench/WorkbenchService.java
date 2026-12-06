@@ -29,12 +29,12 @@ public class WorkbenchService {
 
     private final ChapterLoader chapterLoader;
     private final LocalResultStore resultStore;
-    private final MemoryStore memoryStore;
+    private final MemoryRepository memoryStore;
     private final StudioSettingsStore settingsStore;
 
     public WorkbenchService(ChapterLoader chapterLoader,
                             LocalResultStore resultStore,
-                            MemoryStore memoryStore,
+                            MemoryRepository memoryStore,
                             StudioSettingsStore settingsStore) {
         this.chapterLoader = chapterLoader;
         this.resultStore = resultStore;

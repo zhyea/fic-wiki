@@ -10,5 +10,15 @@
     <a th:href="@{/settings}">模型配置</a>
 </nav>
 
+<!-- 记忆库不可用时的告警：页面仍能打开，但不显示任何判定，写操作会被拒绝 -->
+<div th:fragment="memoryAlert(error)" class="alert alert-error"
+     th:if="${error != null and !#strings.isEmpty(error)}">
+    <strong>记忆库不可用</strong>
+    <span> —— </span>
+    <span th:text="${error}">Connection refused</span>
+    <span>。本页<b>不显示任何人工判定</b>，写操作会被拒绝；请检查数据库，或临时以
+        <code>--wiki.memory.mode=file</code> 启动读导出的 memory.yml。</span>
+</div>
+
 </body>
 </html>

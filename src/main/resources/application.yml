@@ -2,6 +2,10 @@ spring:
   profiles:
     # 不带 --spring.profiles.active 时默认进本地工作台；显式指定 active 会覆盖它
     default: studio
+  config:
+    # 本机私有值（数据库口令）放这里，不进 git；缺文件不影响启动
+    import:
+      - optional:file:./config/local.yml
   main:
     web-application-type: none
     banner-mode: "off"
@@ -18,6 +22,15 @@ wiki:
   publish-chapters: false
   # 校验到 ERROR 级问题即中止构建
   strict: true
+  # 人工判定存哪：db 入库（默认）/ file 只读写 content/_review/memory.yml
+  # CI 与离线构建用 file：构建机不该为了十几个判定去连数据库
+  memory:
+    mode: db
+    jdbc-url: jdbc:mysql://127.0.0.1:3306/fic_wiki?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&connectTimeout=3000
+    username: ${FIC_WIKI_DB_USERNAME:root}
+    password: ${FIC_WIKI_DB_PASSWORD:}
+    # 库为空且 memory.yml 有判定时，首次启动自动迁一次（只迁一次）
+    auto-import: true
   ollama:
     base-url: http://127.0.0.1:11434
     # 27b/30b 级别的权重（17~24GB）在 16GB 笔记本显卡上无法启动，

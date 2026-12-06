@@ -3,10 +3,16 @@ package org.chobit.ficwiki;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration;
 import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 import org.springframework.context.ConfigurableApplicationContext;
 
-@SpringBootApplication
+/**
+ * 排除 DataSource 自动配置：记忆库的连接只由 {@code MemoryConfig} 按需创建。
+ * 自动配置会在容器启动时就去连库 —— 而 check/build 根本不需要记忆库，
+ * 离线和 CI 场景下不该因为数据库没开就起不来。
+ */
+@SpringBootApplication(exclude = DataSourceAutoConfiguration.class)
 @ConfigurationPropertiesScan
 public class FicWikiApplication {
 

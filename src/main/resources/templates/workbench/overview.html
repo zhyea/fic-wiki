@@ -10,7 +10,7 @@
     <section class="page-head">
         <div>
             <h1>工作台</h1>
-            <p class="sub">抽取结果 + 人工判定 → 词条。判定落记忆文件，重抽不覆盖</p>
+            <p class="sub">抽取结果 + 人工判定 → 词条。判定入库，重抽不覆盖</p>
         </div>
         <div class="head-actions">
             <a class="btn btn-ghost" th:href="@{/workbench/people}">开始审人名</a>
@@ -19,6 +19,8 @@
     </section>
 
     <nav th:replace="~{workbench/_nav :: nav(${tab})}"></nav>
+
+    <div th:replace="~{workbench/_nav :: memoryAlert(${memoryError})}"></div>
 
     <div th:if="${param.ok}" class="alert alert-ok" th:text="${param.ok[0]}"></div>
     <div th:if="${param.error}" class="alert alert-error" th:text="${param.error[0]}"></div>
@@ -50,7 +52,7 @@
         <section class="panel">
             <div class="panel-head">
                 <h2>人工判定</h2>
-                <span class="hint" th:text="${memoryExists} ? '记忆已启用' : '记忆文件尚未生成'">记忆</span>
+                <span class="hint" th:text="${memoryExists} ? '记忆已启用' : '记忆中还没有判定'">记忆</span>
             </div>
             <table class="table">
                 <tbody>
@@ -72,7 +74,7 @@
                 </tr>
                 </tbody>
             </table>
-            <p class="help">记忆文件 <code th:text="${memoryPath}">content/_review/memory.yml</code>，可直接用编辑器改，刷新即生效</p>
+            <p class="help">记忆存储 <code th:text="${memoryPath}">content/_review/memory.yml</code>，判定即时落盘。<br>导入 / 导出：<code>--spring.profiles.active=memory --op=status|import|export</code></p>
         </section>
 
         <section class="panel">
@@ -103,9 +105,9 @@
         <ol class="steps">
             <li><strong>import</strong> txt → <code>content/chapters</code>（已完成 130 折）</li>
             <li><strong>extract</strong> 章节 → <code>content/_ai/local</code>（进行中）</li>
-            <li><strong>人工判定</strong> 本页写 <code>content/_review/memory.yml</code></li>
-            <li><strong>merge</strong> 抽取 + 判定 → <code>content/wiki</code>（待做）</li>
-            <li><strong>build</strong> 词条 → <code>dist/</code> 静态站（待做）</li>
+            <li><strong>人工判定</strong> 本页写记忆库（<code>content/_review/memory.yml</code> 为导出快照）</li>
+            <li><strong>merge</strong> 抽取 + 判定 → <code>content/wiki</code></li>
+            <li><strong>build</strong> 词条 → <code>dist/</code> 静态站</li>
         </ol>
     </section>
 

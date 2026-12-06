@@ -4,6 +4,7 @@ import org.chobit.ficwiki.command.BuildCommand;
 import org.chobit.ficwiki.command.CheckCommand;
 import org.chobit.ficwiki.command.ExtractCommand;
 import org.chobit.ficwiki.command.ImportCommand;
+import org.chobit.ficwiki.command.MemoryCommand;
 import org.chobit.ficwiki.command.MergeCommand;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -21,6 +22,7 @@ import java.util.Arrays;
  * java -jar fic-wiki.jar --spring.profiles.active=import  --source=D:/zhy/妖刀记.txt
  * java -jar fic-wiki.jar --spring.profiles.active=extract --volume=1
  * java -jar fic-wiki.jar --spring.profiles.active=merge --min-chapters=2
+ * java -jar fic-wiki.jar --spring.profiles.active=memory --op=status|import|export
  * java -jar fic-wiki.jar --spring.profiles.active=check
  * java -jar fic-wiki.jar --spring.profiles.active=build
  * java -jar fic-wiki.jar --spring.profiles.active=studio
@@ -31,13 +33,15 @@ public class CommandDispatcher implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(CommandDispatcher.class);
 
-    private static final String[] KNOWN_MODES = {"import", "extract", "merge", "check", "build", "studio"};
+    private static final String[] KNOWN_MODES = {"import", "extract", "merge", "check", "build", "memory",
+            "studio"};
 
     private final Environment env;
     private final WikiExitCode exitCode;
     private final ImportCommand importCommand;
     private final ExtractCommand extractCommand;
     private final MergeCommand mergeCommand;
+    private final MemoryCommand memoryCommand;
     private final CheckCommand checkCommand;
     private final BuildCommand buildCommand;
 
@@ -46,6 +50,7 @@ public class CommandDispatcher implements ApplicationRunner {
                              ImportCommand importCommand,
                              ExtractCommand extractCommand,
                              MergeCommand mergeCommand,
+                             MemoryCommand memoryCommand,
                              CheckCommand checkCommand,
                              BuildCommand buildCommand) {
         this.env = env;
@@ -53,6 +58,7 @@ public class CommandDispatcher implements ApplicationRunner {
         this.importCommand = importCommand;
         this.extractCommand = extractCommand;
         this.mergeCommand = mergeCommand;
+        this.memoryCommand = memoryCommand;
         this.checkCommand = checkCommand;
         this.buildCommand = buildCommand;
     }
@@ -68,6 +74,7 @@ public class CommandDispatcher implements ApplicationRunner {
             case "import" -> exitCode.set(importCommand.run(args));
             case "extract" -> exitCode.set(extractCommand.run(args));
             case "merge" -> exitCode.set(mergeCommand.run(args));
+            case "memory" -> exitCode.set(memoryCommand.run(args));
             case "check" -> exitCode.set(checkCommand.run(args));
             case "build" -> exitCode.set(buildCommand.run(args));
             case "studio" -> {

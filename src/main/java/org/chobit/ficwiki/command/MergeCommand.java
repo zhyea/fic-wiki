@@ -6,7 +6,7 @@ import org.chobit.ficwiki.config.WikiProperties;
 import org.chobit.ficwiki.content.ChapterLoader;
 import org.chobit.ficwiki.model.Chapter;
 import org.chobit.ficwiki.wiki.EntryDraftBuilder;
-import org.chobit.ficwiki.workbench.MemoryStore;
+import org.chobit.ficwiki.workbench.MemoryRepository;
 import org.chobit.ficwiki.workbench.WorkbenchMemory;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.stereotype.Component;
@@ -43,12 +43,12 @@ public class MergeCommand {
     private final WikiProperties props;
     private final ChapterLoader chapterLoader;
     private final LocalResultStore resultStore;
-    private final MemoryStore memoryStore;
+    private final MemoryRepository memoryStore;
 
     public MergeCommand(WikiProperties props,
                         ChapterLoader chapterLoader,
                         LocalResultStore resultStore,
-                        MemoryStore memoryStore) {
+                        MemoryRepository memoryStore) {
         this.props = props;
         this.chapterLoader = chapterLoader;
         this.resultStore = resultStore;
@@ -78,6 +78,15 @@ public class MergeCommand {
             return WikiExitCode.USAGE_ERROR;
         }
 
+        // 记忆库不可用就停下：load() 会退化成空记忆，人工的 drop / reject 会被静默忽略，
+        // 合并出来的词条就是错的。宁可失败，也不产出"看着成功但判定丢了"的内容。
+        if (!memoryStore.available()) {
+            System.out.println("[ERROR] 记忆存储不可用: " + memoryStore.describe()
+                    + " → " + memoryStore.healthMessage());
+            System.out.println("        先把数据库起起来；或临时加 --wiki.memory.mode=file 读导出的 memory.yml");
+            return WikiExitCode.VALIDATION_FAILED;
+        }
+
         WorkbenchMemory memory = memoryStore.load();
         Path wikiDir = props.wikiPath().resolve("characters");
         Map<String, String> existingByTitle = existingTitles(wikiDir);
@@ -89,6 +98,7 @@ public class MergeCommand {
                 chapters.size(), extractions.size(),
                 memory.getPeople().size(), memory.getRelations().size(),
                 minChapters, dryRun ? "  [DRY-RUN]" : "");
+        System.out.printf("记忆: %s%n", memoryStore.describe());
 
         int created = 0;
         int kept = 0;

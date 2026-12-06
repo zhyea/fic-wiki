@@ -1,0 +1,9 @@
+# 本机私有配置模板：复制成 config/local.yml 再填值（config/local.yml 已被 .gitignore 排除）。
+# 只放「换台机器就得改」的值，项目配置仍以 application.yml / config/studio.yml 为准。
+# 优先级：环境变量 > config/local.yml > application.yml
+# 本模板本身不会被加载 —— application.yml 里 import 的是 config/local.yml。
+wiki:
+  memory:
+    # 本机 MySQL/MariaDB 的账号口令；也可用环境变量 FIC_WIKI_DB_PASSWORD 覆盖
+    username: root
+    password: "换成你的口令"

@@ -21,18 +21,18 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * <p>这一层管的是「人工判定不能丢」：写进去要能读回来，文件坏了不能静默清零。
  */
-class MemoryStoreTest {
+class FileMemoryStoreTest {
 
-    private static MemoryStore storeAt(Path contentDir) {
+    private static FileMemoryStore storeAt(Path contentDir) {
         WikiProperties props = new WikiProperties(
-                contentDir.toString(), "dist", "/", false, true, null);
-        return new MemoryStore(props);
+                contentDir.toString(), "dist", "/", false, true, null, null);
+        return new FileMemoryStore(props);
     }
 
     @Test
     @DisplayName("判定写入后能原样读回")
     void roundTrip(@TempDir Path tmp) throws IOException {
-        MemoryStore store = storeAt(tmp);
+        FileMemoryStore store = storeAt(tmp);
 
         store.update(m -> {
             m.decidePerson("采蓝", WorkbenchMemory.KEEP, "", "");
@@ -54,7 +54,7 @@ class MemoryStoreTest {
     @Test
     @DisplayName("清除判定后条目消失，文件里不留空壳")
     void clearDecision(@TempDir Path tmp) throws IOException {
-        MemoryStore store = storeAt(tmp);
+        FileMemoryStore store = storeAt(tmp);
         store.update(m -> m.decidePerson("碧湖", WorkbenchMemory.KEEP, "", ""));
         assertTrue(store.file().toFile().isFile());
 
@@ -65,7 +65,7 @@ class MemoryStoreTest {
     @Test
     @DisplayName("别名解析只走一跳，不回环")
     void resolveAliasSingleHop(@TempDir Path tmp) throws IOException {
-        MemoryStore store = storeAt(tmp);
+        FileMemoryStore store = storeAt(tmp);
         store.update(m -> {
             m.decidePerson("A", WorkbenchMemory.ALIAS, "B", "");
             m.decidePerson("B", WorkbenchMemory.ALIAS, "A", "");
@@ -79,7 +79,7 @@ class MemoryStoreTest {
     @Test
     @DisplayName("别名判定缺目标是错误，不是静默吞掉")
     void aliasRequiresTarget(@TempDir Path tmp) {
-        MemoryStore store = storeAt(tmp);
+        FileMemoryStore store = storeAt(tmp);
         assertThrows(IllegalArgumentException.class,
                 () -> store.update(m -> m.decidePerson("红颜冷剑", WorkbenchMemory.ALIAS, "", "")));
     }
@@ -87,7 +87,7 @@ class MemoryStoreTest {
     @Test
     @DisplayName("记忆文件损坏时备份原文件并降级为空记忆，不假装无事")
     void corruptFileIsBackedUp(@TempDir Path tmp) throws IOException {
-        MemoryStore store = storeAt(tmp);
+        FileMemoryStore store = storeAt(tmp);
         store.update(m -> m.decidePerson("采蓝", WorkbenchMemory.KEEP, "", ""));
 
         Files.writeString(store.file(), "- 这不是映射\n:::\n", StandardCharsets.UTF_8);
@@ -101,7 +101,7 @@ class MemoryStoreTest {
     @Test
     @DisplayName("记忆文件带说明头，便于直接开编辑器改")
     void fileCarriesHeader(@TempDir Path tmp) throws IOException {
-        MemoryStore store = storeAt(tmp);
+        FileMemoryStore store = storeAt(tmp);
         store.update(m -> m.decidePerson("采蓝", WorkbenchMemory.KEEP, "", ""));
 
         String text = Files.readString(store.file(), StandardCharsets.UTF_8);

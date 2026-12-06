@@ -20,6 +20,8 @@
 
     <nav th:replace="~{workbench/_nav :: nav(${tab})}"></nav>
 
+    <div th:replace="~{workbench/_nav :: memoryAlert(${memoryError})}"></div>
+
     <div th:if="${param.ok}" class="alert alert-ok" th:text="${param.ok[0]}"></div>
     <div th:if="${param.error}" class="alert alert-error" th:text="${param.error[0]}"></div>
 
