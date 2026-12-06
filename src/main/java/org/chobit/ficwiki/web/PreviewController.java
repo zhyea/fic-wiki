@@ -13,6 +13,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -50,8 +51,14 @@ public class PreviewController {
         this.currentBook = currentBook;
     }
 
+    /**
+     * 预览页兼生成入口：{@code POST /book/build} 跑完 build 会 302 回这里带 {@code ?built=1}，
+     * 失败带 {@code ?error=}。所以这里要把两个提示参数接住并回显 —— 否则「点了生成没反应」。
+     */
     @GetMapping("/preview")
-    public String preview(HttpServletRequest request, Model model) {
+    public String preview(@RequestParam(name = "built", required = false) String built,
+                          @RequestParam(name = "error", required = false) String error,
+                          HttpServletRequest request, Model model) {
         BookEnv book = currentBook.resolve(request);
         if (book == null) {
             return "redirect:/workbench";
@@ -61,9 +68,11 @@ public class PreviewController {
         boolean ready = Files.isRegularFile(index);
 
         model.addAttribute("active", "preview");
-        model.addAttribute("pageTitle", "预览");
+        model.addAttribute("pageTitle", "生成站点");
         model.addAttribute("novelTitle", book.title());
         model.addAttribute("ready", ready);
+        model.addAttribute("built", built);
+        model.addAttribute("error", error);
         model.addAttribute("distPath", dist.toString());
 
         if (ready) {

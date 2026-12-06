@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${pageTitle})}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar(${active})}"></header>
+
+<main class="wrap">
+
+    <section class="page-head">
+        <div>
+            <h1>
+                <span th:text="${task.label}">AI 抽取</span>
+                <span class="muted">·</span>
+                <span th:text="${task.statusText}">运行中</span>
+            </h1>
+            <p class="sub">
+                任务 <code th:text="${task.id}">t1</code>
+                <span class="dot">·</span>
+                书 <code th:text="${task.bookCode}">yedaoji</code>
+                <span class="dot">·</span>
+                日志只留最近 400 行，超出的会丢最旧的
+            </p>
+        </div>
+        <div class="head-actions">
+            <a class="btn btn-ghost" th:href="@{/workbench/pipeline(book=${task.bookCode})}">回到流水线</a>
+            <a class="btn" th:href="@{/tasks/{id}(id=${task.id})}">刷新</a>
+        </div>
+    </section>
+
+    <div th:if="${busy != null}" class="alert alert-warn" th:text="${busy}">已有任务在跑</div>
+
+    <div th:if="${task.running()}" class="alert alert-warn">
+        <strong>任务在跑。</strong>
+        本页每 3 秒自动刷新一次；关掉页面不影响任务，它跑在服务端线程里。
+    </div>
+
+    <div th:if="${!task.running() and task.exitCode == 0}" class="alert alert-ok">
+        任务已结束（退出码 0）。日志不会再增长，可以回流水线提交下一步。
+    </div>
+
+    <div th:if="${!task.running() and task.exitCode != 0}" class="alert alert-error">
+        <strong>任务没有正常结束，退出码 <span th:text="${task.exitCode}">1</span>。</strong>
+        往下翻日志末尾看原因；改完再回流水线重跑。
+    </div>
+
+    <section class="panel">
+        <div class="panel-head">
+            <h2>任务信息</h2>
+        </div>
+        <dl class="meta-row">
+            <div><dt>任务</dt><dd th:text="${task.label}">AI 抽取</dd></div>
+            <div><dt>状态</dt><dd th:text="${task.statusText}">运行中</dd></div>
+            <div><dt>开始</dt><dd th:text="${task.startedAtText}">2026-12-06 11:00:00</dd></div>
+            <div><dt>结束</dt><dd th:text="${task.finishedAtText}">—</dd></div>
+            <div><dt>耗时</dt><dd th:text="${task.durationText}">3 秒</dd></div>
+            <div><dt>退出码</dt>
+                <dd class="mono" th:text="${task.running()} ? '—' : ${task.exitCode}">—</dd></div>
+        </dl>
+    </section>
+
+    <section class="panel">
+        <div class="panel-head">
+            <h2>日志</h2>
+            <span class="hint" th:if="${task.droppedLines > 0}"
+                  th:text="'已丢弃最早的 ' + ${task.droppedLines} + ' 行'">已丢弃 0 行</span>
+        </div>
+
+        <div class="log" th:if="${!#lists.isEmpty(task.lines)}">
+            <div class="log-line" th:each="line : ${task.lines}" th:text="${line}">日志行</div>
+        </div>
+        <p class="log-empty" th:if="${#lists.isEmpty(task.lines)}">
+            还没有输出。命令刚起，或者它把话都憋到最后才刷 —— 稍等再看。
+        </p>
+    </section>
+
+    <!-- 运行中每 3 秒自刷新。只在 running 时吐这段脚本，结束后页面就静止了。 -->
+    <script th:if="${task.running()}">
+        setTimeout(function () {
+            window.location.reload();
+        }, 3000);
+    </script>
+
+</main>
+</body>
+</html>

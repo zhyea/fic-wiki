@@ -15,6 +15,7 @@ import org.springframework.boot.ApplicationArguments;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
+import java.io.PrintStream;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -61,11 +62,19 @@ public class ExtractCommand {
     }
 
     public int run(ApplicationArguments args) {
+        return run(args, System.out);
+    }
+
+    /**
+     * 同上，但把进度写到调用方给的流里 —— studio 的流水线页用它把日志收进任务面板，
+     * 而不是让输出跑到服务端控制台上（那样页面上什么都看不见）。
+     */
+    public int run(ApplicationArguments args, PrintStream out) {
         BookEnv book;
         try {
             book = resolver.forArgs(args);
         } catch (BookException e) {
-            System.out.println("[ERROR] " + e.getMessage());
+            out.println("[ERROR] " + e.getMessage());
             return WikiExitCode.USAGE_ERROR;
         }
         ModelSettings settings = settingsStore.load();
@@ -81,13 +90,13 @@ public class ExtractCommand {
 
         OllamaClient.TagsResult tags = ollama.listModels(baseUrl);
         if (!tags.ok()) {
-            System.out.println("[ERROR] Ollama 不可用: " + tags.error());
+            out.println("[ERROR] Ollama 不可用: " + tags.error());
             return WikiExitCode.RENDER_FAILED;
         }
         boolean modelInstalled = tags.models().stream().anyMatch(m -> m.name().equals(model));
         if (!modelInstalled) {
-            System.out.println("[ERROR] 模型未安装: " + model);
-            System.out.println("        已安装: " + tags.models().stream().map(OllamaClient.InstalledModel::name).toList());
+            out.println("[ERROR] 模型未安装: " + model);
+            out.println("        已安装: " + tags.models().stream().map(OllamaClient.InstalledModel::name).toList());
             return WikiExitCode.USAGE_ERROR;
         }
         String digest = tags.models().stream()
@@ -99,19 +108,19 @@ public class ExtractCommand {
         try {
             targets = select(chapterLoader.loadAll(book.paths()), args);
         } catch (RuntimeException e) {
-            System.out.println("[ERROR] 读取章节失败: " + e.getMessage());
+            out.println("[ERROR] 读取章节失败: " + e.getMessage());
             return WikiExitCode.VALIDATION_FAILED;
         }
         if (targets.isEmpty()) {
-            System.out.println("[ERROR] 没有匹配的章节");
+            out.println("[ERROR] 没有匹配的章节");
             return WikiExitCode.USAGE_ERROR;
         }
 
-        System.out.printf("书籍: %s（%s）%n", book.title(), book.code());
-        System.out.printf("模型: %s (%s)  分块: %d 字  num_ctx: %d  num_predict: %d  目标: %d 章%n",
+        out.printf("书籍: %s（%s）%n", book.title(), book.code());
+        out.printf("模型: %s (%s)  分块: %d 字  num_ctx: %d  num_predict: %d  目标: %d 章%n",
                 model, digest.isEmpty() ? "无 digest" : digest.substring(0, Math.min(12, digest.length())),
                 chunk, settings.getNumCtx(), cfg.budget(), targets.size());
-        System.out.printf("配置来源: %s%n", settingsStore.exists()
+        out.printf("配置来源: %s%n", settingsStore.exists()
                 ? settingsStore.file().toString() + "（studio 设置页）"
                 : "application.yml 默认值");
 
@@ -136,12 +145,12 @@ public class ExtractCommand {
                     .anyMatch(b -> b.error() != null && b.error().contains("连不上"));
 
             if (networkDown) {
-                System.out.println("[ERROR] Ollama 连接中断，已中止。已完成的结果已落盘，重跑会从断点继续。");
+                out.println("[ERROR] Ollama 连接中断，已中止。已完成的结果已落盘，重跑会从断点继续。");
                 return WikiExitCode.RENDER_FAILED;
             }
             if (!anyBlockOk) {
                 failed++;
-                System.out.printf("  %-8s 失败  %s%n", chapter.id(),
+                out.printf("  %-8s 失败  %s%n", chapter.id(),
                         extraction.blocks().isEmpty() ? "无分块" : extraction.blocks().get(0).error());
                 continue;
             }
@@ -149,7 +158,7 @@ public class ExtractCommand {
             try {
                 store.save(book.paths(), extraction, digest);
             } catch (IOException e) {
-                System.out.println("[ERROR] 写入失败 " + chapter.id() + ": " + e.getMessage());
+                out.println("[ERROR] 写入失败 " + chapter.id() + ": " + e.getMessage());
                 return WikiExitCode.RENDER_FAILED;
             }
 
@@ -159,7 +168,7 @@ public class ExtractCommand {
             totalDropped += extraction.rejected();
 
             long sec = (System.currentTimeMillis() - t0) / 1000;
-            System.out.printf("  %-8s %s  %d字  %d块  %d人 %d关系  剔除无据 %d  %ds%n",
+            out.printf("  %-8s %s  %d字  %d块  %d人 %d关系  剔除无据 %d  %ds%n",
                     chapter.id(),
                     chapter.label() == null ? "" : chapter.label(),
                     chapter.body().length(),
@@ -171,10 +180,10 @@ public class ExtractCommand {
         }
 
         long total = (System.currentTimeMillis() - started) / 1000;
-        System.out.printf("%n完成: 新抽取 %d 章，跳过 %d 章，失败 %d 章%n", done, skipped, failed);
-        System.out.printf("产出: %d 字正文，%d 条关系，丢弃无出处条目 %d%n", totalChars, totalRelations, totalDropped);
-        System.out.printf("耗时: %d 分 %d 秒%n", total / 60, total % 60);
-        System.out.printf("结果目录: %s%n", store.localDir(book.paths()));
+        out.printf("%n完成: 新抽取 %d 章，跳过 %d 章，失败 %d 章%n", done, skipped, failed);
+        out.printf("产出: %d 字正文，%d 条关系，丢弃无出处条目 %d%n", totalChars, totalRelations, totalDropped);
+        out.printf("耗时: %d 分 %d 秒%n", total / 60, total % 60);
+        out.printf("结果目录: %s%n", store.localDir(book.paths()));
 
         return failed > 0 && done == 0 ? WikiExitCode.VALIDATION_FAILED : WikiExitCode.OK;
     }

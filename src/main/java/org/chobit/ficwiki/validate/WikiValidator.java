@@ -182,12 +182,19 @@ public final class WikiValidator {
         return out;
     }
 
+    /**
+     * 问题定位。db 模式词条住在库里（前缀形如 {@code db:fw_entity}），不能再拼 type 目录与 .md ——
+     * 指向一个不存在的文件比不指还糟。
+     */
     private static String fileOf(Entity e, String prefix) {
         if (e == null) {
             return prefix;
         }
-        String type = e.type() == null ? "unknown" : e.type().dirName();
         String id = e.id() == null ? "<无id>" : e.id();
+        if (prefix.startsWith("db:")) {
+            return prefix + "/" + id;
+        }
+        String type = e.type() == null ? "unknown" : e.type().dirName();
         return prefix + "/" + type + "/" + id + ".md";
     }
 }

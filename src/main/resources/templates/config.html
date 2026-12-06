@@ -9,25 +9,29 @@
 
     <section class="page-head">
         <div>
-            <h1>配置</h1>
-            <p class="sub">
+            <h1 th:text="${pageTitle}">配置</h1>
+            <p class="sub" th:if="${showModel}">
                 模型是本机全局（<code>~/.fic-wiki/&lt;项目&gt;/studio.yml</code>）
                 <span class="dot">·</span>
-                生成配置按书（<code>content/books/&lt;code&gt;/book.yml</code>）
+                所有书共用
                 <span class="dot">·</span>
-                保存即落盘，命令下次运行生效
+                保存即落盘，下一次抽取/归并生效
+            </p>
+            <p class="sub" th:if="${showBook}">
+                图书元数据按书（<code>content/books/&lt;code&gt;/book.yml</code>）
+                <span class="dot">·</span>
+                发布前缀 / 渲染正文 / 严格模式都在这里
+                <span class="dot">·</span>
+                保存即落盘，下一次生成生效
             </p>
         </div>
-        <a class="btn btn-ghost" th:href="@{/settings}">重新检测</a>
+        <a class="btn btn-ghost" th:if="${showModel}" th:href="@{/workbench/model}">重新检测</a>
+        <a class="btn btn-ghost" th:if="${showBook}" th:href="@{/book/meta(book=${book?.code()})}">重新读取</a>
     </section>
 
-    <div th:if="${saved == 'model'}" class="alert alert-ok">模型配置已保存。下一次 extract 会用新参数。</div>
+    <div th:if="${saved == 'model'}" class="alert alert-ok">模型配置已保存。下一次抽取会用新参数。</div>
     <div th:if="${saved == 'book'}" class="alert alert-ok">
-        本书配置已保存。下一次 build 会用新配置（发布前缀 <code th:text="${bookBuild.baseUrl}">/</code>）。
-    </div>
-    <div th:if="${saved == 'created'}" class="alert alert-ok">已建好书，并切到这本书。下一步：导入正文。</div>
-    <div th:if="${createError != null}" class="alert alert-error">
-        <strong>建书失败：</strong><span th:text="${createError}">code 不合法</span>
+        本书配置已保存。下一次生成会用新配置（发布前缀 <code th:text="${bookBuild.baseUrl}">/</code>）。
     </div>
 
     <div th:if="${bookMetaError != null}" class="alert alert-error">
@@ -44,14 +48,13 @@
         <ul><li th:each="e : ${bookErrors}" th:text="${e}"></li></ul>
     </div>
 
-    <div class="cols">
-        <section class="panel">
+    <div class="cols" th:if="${showModel}">
+        <section class="panel" th:if="${showModel}">
             <div class="panel-head">
                 <h2>模型 · 全局</h2>
                 <span class="hint">所有书共用；对应 Ollama /api/chat 的 model 与 options</span>
             </div>
-
-            <form th:action="@{/settings/model}" th:object="${settings}" method="post" class="form">
+            <form th:action="@{/workbench/model}" th:object="${settings}" method="post" class="form">
                 <div class="field">
                     <label for="baseUrl">服务地址</label>
                     <input id="baseUrl" type="text" th:field="*{baseUrl}" placeholder="http://127.0.0.1:11434" spellcheck="false">
@@ -157,13 +160,13 @@
 
     <!-- ---------------------------------------------------------------- 本书 -->
 
-    <section class="panel" th:if="${book != null}">
+    <section class="panel" th:if="${showBook and book != null}">
         <div class="panel-head">
             <h2>生成配置 · <span th:text="${book.title}">本书</span></h2>
             <span class="hint">只作用于 <code th:text="${book.code}">code</code></span>
         </div>
 
-        <form th:action="@{/settings/book}" th:object="${bookForm}" method="post" class="form">
+        <form th:action="@{/book/meta}" th:object="${bookForm}" method="post" class="form">
             <input type="hidden" name="book" th:value="${book.code}">
 
             <div class="field-row">
@@ -240,39 +243,12 @@
         </form>
     </section>
 
-    <section class="panel" th:if="${book == null}">
+    <section class="panel" th:if="${showBook and book == null}">
         <div class="panel-head"><h2>生成配置</h2></div>
         <div class="empty-panel">
             <h2>还没有任何书</h2>
-            <p>先建一本（只想导入现成 txt 的话，<code>import --book=&lt;code&gt; --title=&lt;书名&gt; &lt;txt路径&gt;</code> 会自动建）。</p>
+            <p>先去<a th:href="@{/workbench/import}">图书导入</a>建一本。</p>
         </div>
-    </section>
-
-    <section class="panel">
-        <div class="panel-head">
-            <h2>新建书</h2>
-            <span class="hint">code 即目录名，小写字母 / 数字 / 短横线</span>
-        </div>
-        <form th:action="@{/settings/books/create}" method="post" class="form">
-            <div class="field-row">
-                <div class="field">
-                    <label for="newCode">code</label>
-                    <input id="newCode" type="text" name="code" placeholder="yedaoji" spellcheck="false">
-                </div>
-                <div class="field">
-                    <label for="newTitle">书名</label>
-                    <input id="newTitle" type="text" name="title" placeholder="妖刀记">
-                </div>
-            </div>
-            <div class="field">
-                <label for="newAuthor">作者</label>
-                <input id="newAuthor" type="text" name="author">
-            </div>
-            <div class="form-actions">
-                <button type="submit" class="btn">建书并切过去</button>
-                <span class="muted small">建 <code>content/books/&lt;code&gt;/{book.yml,chapters,wiki,_ai,_review}</code></span>
-            </div>
-        </form>
     </section>
 
 </main>

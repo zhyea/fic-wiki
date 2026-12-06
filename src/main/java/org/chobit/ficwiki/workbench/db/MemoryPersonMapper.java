@@ -19,7 +19,7 @@ import java.util.List;
 @Mapper
 public interface MemoryPersonMapper {
 
-    @Select("select name, decision, alias_of, note from memory_person "
+    @Select("select name, decision, alias_of, note from fw_memory_person "
             + "where book_code = #{bookCode} order by name")
     @ConstructorArgs({
             @Arg(column = "name", javaType = String.class),
@@ -29,7 +29,7 @@ public interface MemoryPersonMapper {
     })
     List<PersonRow> selectByBook(@Param("bookCode") String bookCode);
 
-    @Insert("insert into memory_person(book_code, name, decision, alias_of, note) "
+    @Insert("insert into fw_memory_person(book_code, name, decision, alias_of, note) "
             + "values(#{bookCode}, #{name}, #{decision}, #{aliasOf}, #{note}) "
             + "on duplicate key update decision = values(decision), alias_of = values(alias_of), note = values(note)")
     int upsert(@Param("bookCode") String bookCode,
@@ -38,12 +38,12 @@ public interface MemoryPersonMapper {
                @Param("aliasOf") String aliasOf,
                @Param("note") String note);
 
-    @Delete("delete from memory_person where book_code = #{bookCode} and name = #{name}")
+    @Delete("delete from fw_memory_person where book_code = #{bookCode} and name = #{name}")
     int delete(@Param("bookCode") String bookCode, @Param("name") String name);
 
-    @Delete("delete from memory_person where book_code = #{bookCode}")
+    @Delete("delete from fw_memory_person where book_code = #{bookCode}")
     int deleteAll(@Param("bookCode") String bookCode);
 
-    @Select("select count(*) from memory_person where book_code = #{bookCode}")
+    @Select("select count(*) from fw_memory_person where book_code = #{bookCode}")
     int count(@Param("bookCode") String bookCode);
 }

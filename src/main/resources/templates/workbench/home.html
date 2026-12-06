@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${pageTitle})}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar(${active})}"></header>
+
+<main class="wrap">
+
+    <section class="page-head">
+        <div>
+            <h1>工作台 · 书库</h1>
+            <p class="sub">
+                生产侧：导入正文、跑抽取与归并、调本机模型
+                <span class="dot">·</span>
+                全局视角，不涉及词条内容与发布
+                <span class="dot">·</span>
+                词条与出站在「图书 Wiki」区
+            </p>
+        </div>
+        <div class="head-actions">
+            <a class="btn btn-ghost" th:href="@{/workbench/import}">导入图书</a>
+            <a class="btn btn-primary" th:href="@{/workbench/pipeline}">初始化处理</a>
+        </div>
+    </section>
+
+    <div th:if="${running != null}" class="alert alert-warn">
+        <strong>有任务在跑：</strong>
+        <span th:text="${running.label}">AI 抽取</span>
+        <span>（</span><span th:text="${running.bookCode}">yedaoji</span><span>）</span>
+        <a th:href="@{/tasks/{id}(id=${running.id})}">看日志 →</a>
+        <p class="help">同一时间只跑一个任务：抽取和归并都要写同一本书的产物，并发只会互相踩。</p>
+    </div>
+
+    <section class="panel" th:if="${#lists.isEmpty(books)}">
+        <div class="empty-panel">
+            <h2>还没有书</h2>
+            <p>去<a th:href="@{/workbench/import}">图书导入</a>建一本，或者直接给一个 txt 路径 —— 导入会自动建书。</p>
+        </div>
+    </section>
+
+    <section class="panel" th:if="${!#lists.isEmpty(books)}">
+        <div class="panel-head">
+            <h2>书库</h2>
+            <span class="hint">章节数扫目录得到，抽取数数 <code>_ai/local/*.json</code>，词条数查库</span>
+        </div>
+        <table class="table">
+            <thead>
+            <tr>
+                <th>书</th>
+                <th>code</th>
+                <th>状态</th>
+                <th>章节</th>
+                <th>已抽取</th>
+                <th>词条</th>
+                <th></th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="b : ${books}">
+                <td>
+                    <strong th:text="${b.title}">妖刀记</strong>
+                    <span class="muted small" th:if="${b.author != null and !b.author.isBlank()}"
+                          th:text="' · ' + ${b.author}"></span>
+                </td>
+                <td class="mono" th:text="${b.code}">yedaoji</td>
+                <td th:text="${b.status}">wip</td>
+                <td th:text="${b.chapters}">130</td>
+                <td>
+                    <span th:text="${b.extracted}">130</span>
+                    <span class="muted small" th:text="' / ' + ${b.extractPercent} + '%'"></span>
+                </td>
+                <td th:text="${b.entities}">44</td>
+                <td class="row-actions">
+                    <a class="link-quiet" th:href="@{/workbench/pipeline(book=${b.code})}">初始化</a>
+                    <a class="link-quiet" th:href="@{/(book=${b.code})}">总览</a>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+
+    <section class="panel" th:if="${!#lists.isEmpty(recentTasks)}">
+        <div class="panel-head">
+            <h2>最近任务</h2>
+            <span class="hint">抽取 / 归并是异步跑的，日志留在这里</span>
+        </div>
+        <table class="table">
+            <thead>
+            <tr>
+                <th>任务</th>
+                <th>书</th>
+                <th>状态</th>
+                <th>开始</th>
+                <th></th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="t : ${recentTasks}">
+                <td th:text="${t.label}">AI 抽取</td>
+                <td class="mono" th:text="${t.bookCode}">yedaoji</td>
+                <td th:text="${t.statusText}">完成</td>
+                <td class="mono small" th:text="${t.startedAtText}">2026-12-06 11:00:00</td>
+                <td class="row-actions"><a class="link-quiet" th:href="@{/tasks/{id}(id=${t.id})}">日志</a></td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+
+    <section class="panel">
+        <div class="panel-head">
+            <h2>本机模型</h2>
+            <a class="link-quiet" th:href="@{/workbench/model}">模型配置 →</a>
+        </div>
+        <dl class="kv">
+            <dt>模型</dt>
+            <dd class="mono" th:text="${settings.model}">gpt-oss:20b</dd>
+            <dt>服务地址</dt>
+            <dd class="mono" th:text="${settings.baseUrl}">http://127.0.0.1:11434</dd>
+            <dt>num_ctx / 分块</dt>
+            <dd class="mono" th:text="${settings.numCtx} + ' / ' + ${settings.chunkChars} + ' 字'">8192 / 1800 字</dd>
+        </dl>
+    </section>
+
+</main>
+</body>
+</html>

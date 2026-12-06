@@ -9,13 +9,13 @@
 
     <section class="page-head">
         <div>
-            <h1>人物</h1>
+            <h1>人物判定</h1>
             <p class="sub">
                 跨章聚合，按出现章数排序
                 <span class="dot">·</span>
                 只出现 1 章的多半是称谓或噪声
                 <span class="dot">·</span>
-                判定即时落盘
+                判定即时落库，不写 md
             </p>
         </div>
     </section>
@@ -28,7 +28,7 @@
     <div th:if="${param.error}" class="alert alert-error" th:text="${param.error[0]}"></div>
 
     <section class="panel">
-        <form th:action="@{/workbench/people}" method="get" class="field-row">
+        <form th:action="@{/book/review/people}" method="get" class="field-row">
             <input type="hidden" name="book" th:value="${book?.code()}">
             <div class="field">
                 <label for="q">搜索人名 / 出处</label>
@@ -79,7 +79,7 @@
                 <td class="quote" th:text="${p.quote}">出处</td>
                 <td class="muted small" th:text="${#strings.listJoin(p.chapters, ' · ')}">c0001</td>
                 <td>
-                    <form th:action="@{/workbench/people/decide}" method="post" class="inline-form">
+                    <form th:action="@{/book/review/people/decide}" method="post" class="inline-form">
                         <input type="hidden" name="book" th:value="${book?.code()}">
                         <input type="hidden" name="name" th:value="${p.name}">
                         <input type="hidden" name="back" th:value="${back}">

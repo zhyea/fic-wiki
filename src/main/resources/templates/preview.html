@@ -9,18 +9,30 @@
 
     <section class="page-head">
         <div>
-            <h1>预览</h1>
+            <h1>生成站点</h1>
             <p class="sub">
                 站点产物 <code th:text="${distPath}">dist</code>
                 <span class="dot">·</span>
-                经 <code>/preview/site/</code> 同源代理，不从 http 页面跳 file://
+                生成是同步的（整本 1 秒级），跑完直接刷新本页
+                <span class="dot">·</span>
+                预览经 <code>/preview/site/</code> 同源代理，不从 http 页面跳 file://
             </p>
         </div>
         <div class="head-actions">
+            <form th:action="@{/book/build}" method="post">
+                <input type="hidden" name="book" th:value="${book?.code()}">
+                <button type="submit" class="btn btn-primary">生成站点</button>
+            </form>
             <a class="btn" th:href="@{/preview}">刷新</a>
-            <a class="btn btn-primary" th:if="${ready}" th:href="@{/preview/site/}" target="_blank" rel="noopener">新窗口打开</a>
+            <a class="btn btn-ghost" th:if="${ready}" th:href="@{/preview/site/}" target="_blank"
+               rel="noopener">新窗口打开</a>
         </div>
     </section>
+
+    <div th:if="${built != null}" class="alert alert-ok">
+        已重新生成产物。下面的 iframe 指向 <code>/preview/site/</code>，刷新本页即可看到最新一版。
+    </div>
+    <div th:if="${error != null}" class="alert alert-error" th:text="${error}">生成失败</div>
 
     <th:block th:if="${ready}">
         <section class="panel">
@@ -44,7 +56,7 @@
             <iframe class="preview-frame" th:src="@{/preview/site/}" title="站点产物预览" loading="lazy"></iframe>
             <p class="muted small">
                 产物若使用 <code>/assets/…</code> 这类绝对路径，在 <code>/preview/site/</code> 子路径下会 404。
-                生成时把 <code>wiki.base-url</code> 设为 <code>/preview/site/</code>，或用「新窗口打开」对照根路径部署。
+                用「新窗口打开」对照根路径部署，或把发布前缀设成 <code>/preview/site/</code>。
             </p>
         </section>
     </th:block>
@@ -53,14 +65,16 @@
         <h2>dist 里还没有产物</h2>
         <p>
             预览直接读 <code th:text="${distPath}">dist</code>，不做实时渲染，所以这里没有可看的东西。
-            还差一步：生成命令尚未实现。
+            先点右上角「生成站点」，或者按下面的顺序把前置条件补齐。
         </p>
         <ol class="steps">
-            <li><strong>当前可用</strong><span>import 导入 txt、check 校验、studio 浏览（本控制台）。</span></li>
-            <li><strong>缺 build</strong><span>Render → Write → Emit Graph / Meta 整条生成链（方案 §5 Stage 6–9）还没写。</span></li>
-            <li><strong>生成后</strong><span><code>dist/index.html</code> 一出现，刷新本页即可看到 iframe 预览。</span></li>
+            <li><strong>正文</strong><span>工作台 → 图书导入，把 txt 切成 <code>chapters/cNNNN.md</code>。</span></li>
+            <li><strong>词条</strong><span>工作台 → 初始化处理，跑 AI 抽取 + 归并词条（写库）。</span></li>
+            <li><strong>审稿</strong><span>图书区 → 审稿，把明显噪声的人名与关系否决掉。</span></li>
+            <li><strong>出站</strong><span>回到本页点「生成站点」，<code>dist/index.html</code> 一出现即可预览。</span></li>
         </ol>
-        <p class="muted">预期命令：<code>java -jar fic-wiki.jar --spring.profiles.active=build --strict</code>（实现前执行会报未知模式）。</p>
+        <p class="muted">严格模式与最少章节数在「图书信息」里按书配置；命令行等价写法是
+            <code>java -jar fic-wiki.jar --spring.profiles.active=build --strict</code>。</p>
     </section>
 
 </main>

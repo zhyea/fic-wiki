@@ -97,7 +97,7 @@ public class BookMetaLoader {
         Files.createDirectories(file.getParent());
         Build build = resolvedBuild(meta);
         StringBuilder sb = new StringBuilder();
-        sb.append("# 一本书的元信息与生成配置。由工作台「配置」页或手工编辑维护。\n");
+        sb.append("# 一本书的元信息与生成配置。由图书区「图书信息」页或手工编辑维护。\n");
         sb.append("# build 段写什么用什么；不写的项落回 application.yml 的 wiki.* 默认值。\n");
         sb.append("code: ").append(quote(paths.code())).append('\n');
         sb.append("title: ").append(quote(meta.title())).append('\n');

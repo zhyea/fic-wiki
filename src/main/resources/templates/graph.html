@@ -18,24 +18,53 @@
     </section>
 
     <div th:if="${!#lists.isEmpty(errors)}" class="alert alert-warn">
-        <strong>有词条解析失败（其余词条仍可用）：</strong>
+        <strong>提示：</strong>
         <ul>
             <li th:each="e : ${errors}" th:text="${e}"></li>
         </ul>
     </div>
 
+    <section class="panel" th:if="${dbMode and storedCount == 0}">
+        <div class="panel-head">
+            <h2>词条还没入库</h2>
+            <span class="hint">一次性的搬运，之后运行期不再读 md</span>
+        </div>
+        <p>
+            词条现在的真身在数据库（<code>fw_entity</code> / <code>fw_entity_relation</code>）。
+            库里还没有这本书的词条，页面上显示的是 <code th:text="${wikiPath}">wiki</code> 下的 Markdown。
+        </p>
+        <form th:action="@{/graph/import}" method="post" class="form-actions">
+            <button type="submit" class="btn btn-primary"
+                    onclick="return confirm('把 wiki/*.md 导入词条库？人工改过的词条会跳过，不覆盖。')">
+                从 wiki 导入到数据库
+            </button>
+            <span class="muted small">等同 CLI：--spring.profiles.active=entity-import（默认跳过人工版本）</span>
+        </form>
+    </section>
+
+    <div th:if="${param.imported != null}" class="alert alert-ok">
+        已入库 <strong th:text="${param.imported}">0</strong> 条；
+        跳过人工版本 <strong th:text="${param.skipped}">0</strong> 条；
+        失败 <strong th:text="${param.failed}">0</strong> 条。
+        <span th:if="${param.failed != '0'}">失败原因见上方提示。</span>
+    </div>
+    <div th:if="${param.warn != null}" class="alert alert-error">
+        导入失败：<span th:text="${param.warn}">库不可用</span>
+    </div>
+
     <section class="panel empty-panel" th:if="${#lists.isEmpty(entities)}">
         <h2>还没有词条，关系图暂时是空的</h2>
         <p>
-            关系图不生成假数据。它读的是
-            <code th:text="${wikiPath}">content/wiki</code> 下的 Markdown 词条，
-            目录当前不存在或为空。要让它长出内容，缺这几步：
+            关系图不生成假数据。它读的是数据库里的 <code>fw_entity</code>；
+            库里没有、<code th:text="${wikiPath}">wiki</code> 下也还没有 Markdown 词条时，这里就是空的。
+            要让它长出内容，缺这几步：
         </p>
         <ol class="steps">
             <li>
-                <strong>词条目录</strong>
-                <span><code th:text="${wikiPath} + '/characters/{id}.md'">content/books/x/wiki/characters/{id}.md</code> 等五类目录，front matter 带
-                    <code>id / type / title / faction / relations</code>。</span>
+                <strong>词条入库</strong>
+                <span>跑 <code>--spring.profiles.active=entity-import</code> 把
+                    <code th:text="${wikiPath} + '/characters/{id}.md'">wiki/characters/{id}.md</code> 搬进库；
+                    或直接跑 merge 由 AI 产出。</span>
             </li>
             <li>
                 <strong>关系词表</strong>
@@ -47,11 +76,11 @@
             </li>
             <li>
                 <strong>AI 管线</strong>
-                <span>extract / merge 命令（方案 P3）尚未实现，词条需要先由本机 Ollama 产出。</span>
+                <span>extract / merge 命令把词条直接写进库（db 模式），不再产出 md。</span>
             </li>
         </ol>
         <p class="muted">
-            本页的读取与布局逻辑已经就绪：往上述目录放入符合规范的词条，刷新即可看到环形图，不需要改代码。
+            本页的读取与布局逻辑已经就绪：库里有词条，刷新即可看到环形图，不需要改代码。
         </p>
     </section>
 

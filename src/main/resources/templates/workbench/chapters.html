@@ -9,13 +9,15 @@
 
     <section class="page-head">
         <div>
-            <h1>章节</h1>
+            <h1>章节过目</h1>
             <p class="sub">
                 <span th:text="${stats.chapterCount}">130</span> 折
                 <span class="dot">·</span>
                 已抽取 <span th:text="${stats.extractedChapters}">1</span>
                 <span class="dot">·</span>
                 已过目 <span th:text="${stats.reviewedChapters}">0</span>
+                <span class="dot">·</span>
+                过目是人工确认「这折抽出来的东西能看」，不影响产物
             </p>
         </div>
     </section>
@@ -28,7 +30,7 @@
     <div th:if="${param.error}" class="alert alert-error" th:text="${param.error[0]}"></div>
 
     <section class="panel">
-        <form th:action="@{/workbench/chapters}" method="get" class="field-row">
+        <form th:action="@{/book/review/chapters}" method="get" class="field-row">
             <input type="hidden" name="book" th:value="${book?.code()}">
             <div class="field">
                 <label for="q">搜索折名 / id</label>
@@ -86,7 +88,7 @@
                 <td class="num" th:text="${c.extracted} ? ${c.relations} : '—'">22</td>
                 <td class="num muted" th:text="${c.extracted} ? ${c.rejected} : '—'">14</td>
                 <td>
-                    <form th:action="@{/workbench/chapters/review}" method="post" class="inline-form">
+                    <form th:action="@{/book/review/chapters/review}" method="post" class="inline-form">
                         <input type="hidden" name="book" th:value="${book?.code()}">
                         <input type="hidden" name="id" th:value="${c.id}">
                         <input type="hidden" name="back" th:value="${back}">

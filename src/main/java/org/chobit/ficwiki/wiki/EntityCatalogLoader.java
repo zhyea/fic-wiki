@@ -1,87 +1,78 @@
 package org.chobit.ficwiki.wiki;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.chobit.ficwiki.book.BookPaths;
-import org.chobit.ficwiki.content.FrontMatterReader;
 import org.chobit.ficwiki.model.Entity;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Component;
 
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Stream;
 
 /**
- * 读取 {@code content/books/<code>/wiki/**&#47;*.md} 词条。
+ * 词条集合的唯一入口：**库优先**。
  *
- * <p>studio 是只读浏览台：单条词条解析失败不影响其它词条，错误收集后在页面上列出，
- * 不在这里抛异常（否则一条脏数据就能让整站打不开）。
+ * <p>正常路径：{@code wiki.memory.mode=db} → 读 {@code fw_entity}，不碰 {@code wiki/**&#47;*.md}。
+ * md 只是导入源（{@code entity-import}）与留档快照，改它不会影响页面。
+ *
+ * <p>两条回退，都是为了让页面别变成白板，且都能在页面上看到原因：
+ * <ul>
+ *   <li>库里这本书一条词条都没有 → 读 md，提示「还没入库，跑 entity-import」；</li>
+ *   <li>库连不上 → 读 md，并把连接错误写进 errors。</li>
+ * </ul>
+ *
+ * <p>允许 {@code store == null}：单测只验文件解析，不需要数据库。
  */
 @Component
 public class EntityCatalogLoader {
 
     private static final Logger log = LoggerFactory.getLogger(EntityCatalogLoader.class);
 
-    private final ObjectMapper mapper = new ObjectMapper();
+    private final EntityStore store;
+
+    public EntityCatalogLoader(EntityStore store) {
+        this.store = store;
+    }
 
     public EntityCatalog load(BookPaths paths) {
-        Path dir = paths.wiki();
-        if (!Files.isDirectory(dir)) {
-            return new EntityCatalog(List.of(), List.of(), Map.of());
-        }
-
-        List<Entity> entities = new ArrayList<>();
         List<String> errors = new ArrayList<>();
 
-        try (Stream<Path> stream = Files.walk(dir, 3)) {
-            List<Path> files = stream
-                    .filter(Files::isRegularFile)
-                    .filter(p -> p.getFileName().toString().endsWith(".md"))
-                    .sorted(Comparator.comparing(Path::toString))
-                    .toList();
-
-            for (Path file : files) {
-                String label = paths.content().relativize(file).toString().replace('\\', '/');
-                try {
-                    entities.add(parse(file, label));
-                } catch (Exception e) {
-                    errors.add(label + " — " + rootMessage(e));
-                    log.warn("词条解析失败 {}: {}", label, e.getMessage());
+        if (store != null && store.enabled()) {
+            try {
+                List<Entity> fromDb = store.loadAll(paths.code());
+                if (!fromDb.isEmpty()) {
+                    return catalog(fromDb, errors);
                 }
+                if (!Files.isDirectory(paths.wiki())) {
+                    return catalog(fromDb, errors);
+                }
+                log.info("词条库为空（{}），暂读 wiki/*.md；跑一次 entity-import 完成入库", paths.code());
+                errors.add("词条库里还没有这本书的词条，当前显示的是 wiki/*.md —— "
+                        + "跑一次 --spring.profiles.active=entity-import 完成入库");
+            } catch (DataAccessException e) {
+                String reason = e.getMostSpecificCause().getMessage();
+                log.warn("词条库读取失败，暂读 wiki/*.md: {}", reason);
+                errors.add("词条库不可用，当前显示的是 wiki/*.md —— " + reason);
             }
-        } catch (IOException e) {
-            errors.add("扫描 " + dir + " 失败: " + e.getMessage());
         }
 
+        EntityMarkdown.Scan scan = EntityMarkdown.scan(paths.wiki(), paths.content());
+        errors.addAll(scan.errors());
+        return catalog(scan.entities(), errors);
+    }
+
+    private static EntityCatalog catalog(List<Entity> entities, List<String> errors) {
+        List<Entity> sorted = new ArrayList<>(entities);
+        sorted.sort(Comparator.comparing(e -> e.title() == null ? "" : e.title()));
         Map<String, Entity> byId = new LinkedHashMap<>();
-        for (Entity e : entities) {
+        for (Entity e : sorted) {
             byId.put(e.id(), e);
         }
-        entities.sort(Comparator.comparing(e -> e.title() == null ? "" : e.title()));
-        return new EntityCatalog(entities, errors, byId);
-    }
-
-    private Entity parse(Path file, String label) throws IOException {
-        String raw = Files.readString(file, StandardCharsets.UTF_8);
-        FrontMatterReader.Parsed parsed = FrontMatterReader.parse(label, raw);
-        Map<String, Object> data = new LinkedHashMap<>(parsed.frontMatter());
-        data.put("body", parsed.body().strip());
-        return mapper.convertValue(data, Entity.class);
-    }
-
-    private static String rootMessage(Throwable e) {
-        Throwable t = e;
-        while (t.getCause() != null && t.getCause() != t) {
-            t = t.getCause();
-        }
-        return t.getMessage() == null ? e.getClass().getSimpleName() : t.getMessage();
+        return new EntityCatalog(sorted, List.copyOf(errors), byId);
     }
 }

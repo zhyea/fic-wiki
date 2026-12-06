@@ -8,8 +8,18 @@
 </head>
 <body>
 
+<!--
+  两级导航：**区**（工作台 / 图书 Wiki）+ 区内的子项。
+
+  区只认一件事：现在这条页面属于哪个区。
+    · 工作台 = 生产侧（导入、初始化、模型），active == 'workbench'
+    · 图书区 = 成品侧（总览、章节、元数据、审稿、词条、生成），其余 all
+    · 任务页（active == 'task'）两边都不点亮 —— 它是个临时页，硬归到某一区只会误导。
+
+  子项按区切换，不去查表：区内有多少项是固定的，用 active/tab 直接对。
+-->
 <header th:fragment="topbar(active)" class="topbar">
-    <a class="brand" th:href="@{/}">
+    <a class="brand" th:href="@{/workbench}">
         <span class="brand-mark" th:text="${book == null} ? '书' : ${#strings.substring(studioTitle,0,1)}">妖</span>
         <span class="brand-text">
             <strong th:text="${studioTitle}">妖刀记</strong>
@@ -36,16 +46,37 @@
     <span class="badge-warn" th:if="${bookMetaError != null}"
           th:title="${bookMetaError}" th:text="'book.yml 异常'">book.yml 异常</span>
 
-    <nav class="tabs">
-        <a th:href="@{/workbench}" th:classappend="${active == 'workbench'} ? 'on'">工作台</a>
-        <a th:href="@{/}" th:classappend="${active == 'dashboard'} ? 'on'">总览</a>
-        <a th:href="@{/chapters}" th:classappend="${active == 'chapters'} ? 'on'">章节</a>
-        <a th:href="@{/volumes}" th:classappend="${active == 'volumes'} ? 'on'">卷结构</a>
-        <a th:href="@{/graph}" th:classappend="${active == 'graph'} ? 'on'">关系图</a>
-        <a th:href="@{/preview}" th:classappend="${active == 'preview'} ? 'on'">预览</a>
-        <a th:href="@{/settings}" th:classappend="${active == 'settings'} ? 'on'">配置</a>
+    <nav class="zones">
+        <a th:href="@{/workbench}" class="zone"
+           th:classappend="${active == 'workbench'} ? 'on'">工作台</a>
+        <a th:href="@{/}" class="zone"
+           th:classappend="${active != 'workbench' and active != 'task'} ? 'on'">图书 Wiki</a>
     </nav>
+
     <span class="badge-local">127.0.0.1</span>
+
+    <!-- 区内子项。task 页没有子项，整条不渲染。 -->
+    <nav class="tabs zonebar" th:if="${active != 'task'}">
+
+        <!-- 工作台区：生产侧 —— 造原料、跑流水线、调模型 -->
+        <th:block th:if="${active == 'workbench'}">
+            <a th:href="@{/workbench}" th:classappend="${tab == 'home'} ? 'on'">书库</a>
+            <a th:href="@{/workbench/import}" th:classappend="${tab == 'import'} ? 'on'">图书导入</a>
+            <a th:href="@{/workbench/pipeline}" th:classappend="${tab == 'pipeline'} ? 'on'">初始化处理</a>
+            <a th:href="@{/workbench/model}" th:classappend="${tab == 'model'} ? 'on'">模型配置</a>
+        </th:block>
+
+        <!-- 图书区：成品侧 —— 看内容、维护词条、出站 -->
+        <th:block th:if="${active != 'workbench'}">
+            <a th:href="@{/}" th:classappend="${active == 'dashboard'} ? 'on'">总览</a>
+            <a th:href="@{/chapters}" th:classappend="${active == 'chapters'} ? 'on'">章节</a>
+            <a th:href="@{/volumes}" th:classappend="${active == 'volumes'} ? 'on'">卷结构</a>
+            <a th:href="@{/book/meta}" th:classappend="${active == 'meta'} ? 'on'">图书信息</a>
+            <a th:href="@{/book/review/people}" th:classappend="${active == 'review'} ? 'on'">审稿</a>
+            <a th:href="@{/graph}" th:classappend="${active == 'graph'} ? 'on'">词条</a>
+            <a th:href="@{/preview}" th:classappend="${active == 'preview'} ? 'on'">生成</a>
+        </th:block>
+    </nav>
 </header>
 
 </body>

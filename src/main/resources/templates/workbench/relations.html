@@ -9,7 +9,7 @@
 
     <section class="page-head">
         <div>
-            <h1>关系</h1>
+            <h1>关系判定</h1>
             <p class="sub">
                 每条都带原文出处
                 <span class="dot">·</span>
@@ -26,7 +26,7 @@
     <div th:if="${param.error}" class="alert alert-error" th:text="${param.error[0]}"></div>
 
     <section class="panel">
-        <form th:action="@{/workbench/relations}" method="get" class="field-row">
+        <form th:action="@{/book/review/relations}" method="get" class="field-row">
             <input type="hidden" name="book" th:value="${book?.code()}">
             <div class="field">
                 <label for="kind">类型</label>
@@ -84,7 +84,7 @@
                 <td class="quote" th:text="${r.quote}">出处</td>
                 <td class="muted small" th:text="${r.chapter}">c0001</td>
                 <td>
-                    <form th:action="@{/workbench/relations/decide}" method="post" class="inline-form">
+                    <form th:action="@{/book/review/relations/decide}" method="post" class="inline-form">
                         <input type="hidden" name="book" th:value="${book?.code()}">
                         <input type="hidden" name="key" th:value="${r.key}">
                         <input type="hidden" name="back" th:value="${back}">

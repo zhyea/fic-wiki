@@ -19,14 +19,37 @@ import org.springframework.context.ConfigurableApplicationContext;
 @ConfigurationPropertiesScan
 public class FicWikiApplication {
 
+    private static final String PROFILE_ARG = "--spring.profiles.active=";
+
     public static void main(String[] args) {
+        boolean cli = isCli(args);
+
         SpringApplication app = new SpringApplication(FicWikiApplication.class);
+        if (cli) {
+            // CLI 模式不需要内嵌容器。不关掉它，命令跑完 Tomcat 线程还挂着、进程永不退出，
+            // 退出码也就永远拿不到 —— 门禁靠退出码，这一步不能含糊。
+            app.setWebApplicationType(WebApplicationType.NONE);
+        }
+
         ConfigurableApplicationContext ctx = app.run(args);
 
-        // 只有 CLI 模式（import / check / build）才立刻退出并把退出码交给系统；
-        // studio 是常驻 servlet 容器，这里 exit 会把刚启动的服务直接关掉。
-//        if (app.getWebApplicationType() == WebApplicationType.NONE) {
-//            System.exit(SpringApplication.exit(ctx));
-//        }
+        if (cli) {
+            // SpringApplication.exit 取 ExitCodeGenerator（WikiExitCode）里的真实结果：
+            // 0 通过 / 2 校验失败 / 3 渲染异常 / 64 用法错误。
+            System.exit(SpringApplication.exit(ctx));
+        }
+    }
+
+    /**
+     * 显式给了 {@code --spring.profiles.active} 且不是 studio → 命令行模式。
+     * 没给就走 {@code application.yml} 的 {@code spring.profiles.default: studio}（常驻工作台）。
+     */
+    private static boolean isCli(String[] args) {
+        for (String arg : args) {
+            if (arg.startsWith(PROFILE_ARG)) {
+                return !arg.substring(PROFILE_ARG.length()).contains("studio");
+            }
+        }
+        return false;
     }
 }

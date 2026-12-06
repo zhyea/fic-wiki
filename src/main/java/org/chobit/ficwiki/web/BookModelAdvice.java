@@ -14,8 +14,8 @@ import org.springframework.web.bind.annotation.ModelAttribute;
  * Cookie 都得一致。控制器要写数据时自己调 {@link CurrentBook#resolve}，与这里读到的是同一份
  * （同一请求内已缓存）。
  */
-@ControllerAdvice(assignableTypes = {StudioController.class, SettingsController.class,
-        PreviewController.class, WorkbenchController.class})
+@ControllerAdvice(assignableTypes = {StudioController.class, PreviewController.class,
+        WorkbenchController.class, WorkspaceController.class, BookZoneController.class})
 public class BookModelAdvice {
 
     private final CurrentBook currentBook;

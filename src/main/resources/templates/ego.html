@@ -21,7 +21,10 @@
             </p>
         </div>
         <a class="btn btn-ghost" th:href="@{'/graph/' + ${ego.centerId}(book=${book?.code()})}">重绘中心</a>
+        <a class="btn btn-primary" th:href="@{'/graph/' + ${ego.centerId} + '/edit'(book=${book?.code()})}">编辑词条</a>
     </section>
+
+    <div th:if="${param.saved != null}" class="alert alert-ok">词条已保存（写入数据库）。</div>
 
     <section class="panel ego-panel">
         <p class="empty" th:if="${ego.empty}">

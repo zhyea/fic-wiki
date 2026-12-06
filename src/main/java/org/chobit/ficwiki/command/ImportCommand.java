@@ -31,6 +31,7 @@ import java.util.List;
  * --source=D:/zhy/x.txt   必填
  * --book=yedaoji          指定书；不存在时按 --title 建一本
  * --title=妖刀记          新书书名；缺省用 txt 文件名
+ * --author=默默猴         新书作者；缺省空
  * </pre>
  *
  * <p>只做无损清洗（去广告行/去卷完标记/压缩空行），不修错字 ——
@@ -128,7 +129,9 @@ public class ImportCommand {
         if (code != null && !code.isBlank() && catalog.find(BookService.normalize(code)).isEmpty()) {
             String title = args.containsOption("title")
                     ? args.getOptionValues("title").get(0) : baseName(source);
-            BookRef created = bookService.create(code, title, "");
+            String author = args.containsOption("author")
+                    ? args.getOptionValues("author").get(0) : "";
+            BookRef created = bookService.create(code, title, author);
             log.info("新建书籍: {}（{}）", created.code(), created.title());
         }
         return resolver.forArgs(args);

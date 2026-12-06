@@ -2,12 +2,19 @@
 <html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
 <body>
 
+<!--
+  审稿子导航。三级结构里这一层只在图书区的「审稿」下出现：
+    区（工作台 / 图书 Wiki）→ 区内子项（总览·章节·…·审稿·词条·生成）→ 审稿三页。
+
+  链接指向 /book/review/*；旧的 /workbench/chapters 等由控制器 302 过来，不再出现在导航里。
+-->
 <nav th:fragment="nav(tab)" class="tabs subnav">
-    <a th:href="@{/workbench}" th:classappend="${tab == 'overview'} ? 'on'">总览</a>
-    <a th:href="@{/workbench/chapters}" th:classappend="${tab == 'chapters'} ? 'on'">章节</a>
-    <a th:href="@{/workbench/people}" th:classappend="${tab == 'people'} ? 'on'">人物</a>
-    <a th:href="@{/workbench/relations}" th:classappend="${tab == 'relations'} ? 'on'">关系</a>
-    <a th:href="@{/settings}" th:classappend="${tab == 'settings'} ? 'on'">配置</a>
+    <a th:href="@{/book/review/chapters(book=${book?.code()})}"
+       th:classappend="${tab == 'chapters'} ? 'on'">章节过目</a>
+    <a th:href="@{/book/review/people(book=${book?.code()})}"
+       th:classappend="${tab == 'people'} ? 'on'">人物判定</a>
+    <a th:href="@{/book/review/relations(book=${book?.code()})}"
+       th:classappend="${tab == 'relations'} ? 'on'">关系判定</a>
 </nav>
 
 <!-- 记忆库不可用时的告警：页面仍能打开，但不显示任何判定，写操作会被拒绝 -->

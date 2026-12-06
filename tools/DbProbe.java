@@ -12,7 +12,7 @@ public class DbProbe {
                     System.out.println("table: " + rs.getString(1));
                 }
             }
-            for (String t : new String[]{"memory_person", "memory_relation", "memory_chapter", "memory_meta"}) {
+            for (String t : new String[]{"fw_memory_person", "fw_memory_relation", "fw_memory_chapter", "fw_memory_meta"}) {
                 try (Statement st = c.createStatement()) {
                     ResultSet rs = st.executeQuery("select * from " + t);
                     ResultSetMetaData md = rs.getMetaData();

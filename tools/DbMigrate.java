@@ -3,6 +3,9 @@ import java.sql.*;
 /**
  * 把旧结构（无 book_code）的判定表按「改名留档 → 新表 → 按书回填」迁到多书结构。
  *
+ * <p>当前业务表已统一 {@code fw_} 前缀；本工具只服务于「旧结构 → 多书结构」这一次性迁移，
+ * 因此 {@code copy} 的源表仍是历史留档名 {@code memory_*_v1}（留档表不改名，迟早整体删掉）。
+ *
  * 用法：
  *   java tools/DbMigrate.java rename <db>   旧表 → *_v1（schema.sql 会随后建新表）
  *   java tools/DbMigrate.java copy   <db> <bookCode>   从 *_v1 回填到新表
@@ -10,7 +13,8 @@ import java.sql.*;
  */
 public class DbMigrate {
 
-    private static final String[] TABLES = {"memory_person", "memory_relation", "memory_chapter", "memory_meta"};
+    private static final String[] TABLES =
+            {"fw_memory_person", "fw_memory_relation", "fw_memory_chapter", "fw_memory_meta"};
 
     public static void main(String[] args) throws Exception {
         String mode = args[0];
@@ -43,13 +47,13 @@ public class DbMigrate {
     private static void copy(Connection c, String bookCode) throws SQLException {
         c.setAutoCommit(false);
         try (Statement st = c.createStatement()) {
-            int people = st.executeUpdate("insert into memory_person(book_code, name, decision, alias_of, note, updated_at) "
+            int people = st.executeUpdate("insert into fw_memory_person(book_code, name, decision, alias_of, note, updated_at) "
                     + "select '" + bookCode + "', name, decision, alias_of, note, updated_at from memory_person_v1");
-            int rels = st.executeUpdate("insert into memory_relation(book_code, relation_key, decision, note, updated_at) "
+            int rels = st.executeUpdate("insert into fw_memory_relation(book_code, relation_key, decision, note, updated_at) "
                     + "select '" + bookCode + "', relation_key, decision, note, updated_at from memory_relation_v1");
-            int chaps = st.executeUpdate("insert into memory_chapter(book_code, chapter_id, reviewed, note, updated_at) "
+            int chaps = st.executeUpdate("insert into fw_memory_chapter(book_code, chapter_id, reviewed, note, updated_at) "
                     + "select '" + bookCode + "', chapter_id, reviewed, note, updated_at from memory_chapter_v1");
-            int meta = st.executeUpdate("insert into memory_meta(book_code, k, v, updated_at) "
+            int meta = st.executeUpdate("insert into fw_memory_meta(book_code, k, v, updated_at) "
                     + "select '" + bookCode + "', k, v, updated_at from memory_meta_v1");
             c.commit();
             System.out.printf("copied into book %s: person=%d relation=%d chapter=%d meta=%d%n",

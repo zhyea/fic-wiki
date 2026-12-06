@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${pageTitle})}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar(${active})}"></header>
+
+<main class="wrap">
+
+    <section class="page-head">
+        <div>
+            <h1>图书导入</h1>
+            <p class="sub">
+                txt → <code>chapters/cNNNN.md</code>
+                <span class="dot">·</span>
+                只做无损清洗（去广告行、压空行），不修错字
+                <span class="dot">·</span>
+                书目不存在时按书名自动建
+            </p>
+        </div>
+    </section>
+
+    <div th:if="${ok != null}" class="alert alert-ok" th:text="${ok}">已建好书</div>
+    <div th:if="${error != null}" class="alert alert-error" th:text="${error}">找不到源文件</div>
+
+    <div class="cols">
+        <section class="panel">
+            <div class="panel-head">
+                <h2>导入正文</h2>
+                <span class="hint">填本机绝对路径；中文路径可以直接粘</span>
+            </div>
+
+            <form th:action="@{/workbench/import}" method="post" class="form">
+                <div class="field">
+                    <label for="source">源文件</label>
+                    <input id="source" type="text" name="source" spellcheck="false"
+                           placeholder="D:/zhy/妖刀记.txt" th:value="${source}">
+                    <p class="help">编码自动探测（UTF-8 / GBK / BOM）；读不出来会在上面给出原因。</p>
+                </div>
+
+                <div class="field-row">
+                    <div class="field">
+                        <label for="book">目标书 code</label>
+                        <input id="book" type="text" name="book" list="book-codes" spellcheck="false"
+                               placeholder="留空 = 当前书" th:value="${current == null ? '' : current.code()}">
+                        <datalist id="book-codes">
+                            <option th:each="b : ${books}" th:value="${b.code}" th:text="${b.title}"></option>
+                        </datalist>
+                        <p class="help">指向已有书就补章节；指向不存在的 code 会新建（书名取下面的书名或文件名）。</p>
+                    </div>
+                    <div class="field">
+                        <label for="title">书名（新建时用）</label>
+                        <input id="title" type="text" name="title" placeholder="妖刀记">
+                    </div>
+                </div>
+
+                <div class="field">
+                    <label for="author">作者（新建时用）</label>
+                    <input id="author" type="text" name="author">
+                </div>
+
+                <div class="field">
+                    <label>覆盖</label>
+                    <label class="check">
+                        <input type="checkbox" name="force" value="true">
+                        <span>覆盖已存在的章节文件</span>
+                    </label>
+                    <p class="help">
+                        默认跳过已存在的 <code>cNNNN.md</code> —— 重跑一次不该把人工改过的章节冲掉。
+                        确实要以 txt 为准时才勾。
+                    </p>
+                </div>
+
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-primary">开始导入</button>
+                    <span class="muted small">导入是秒级动作，跑完直接进「初始化处理」</span>
+                </div>
+            </form>
+        </section>
+
+        <aside class="side">
+            <section class="panel">
+                <div class="panel-head"><h2>先建书（可选）</h2></div>
+                <p class="help">
+                    只建目录不导正文。适合先定 code 与书名，再分几次导入。
+                </p>
+                <form th:action="@{/workbench/books/create}" method="post" class="form">
+                    <div class="field">
+                        <label for="newCode">code</label>
+                        <input id="newCode" type="text" name="code" placeholder="yedaoji" spellcheck="false">
+                        <p class="help">即目录名，小写字母 / 数字 / 短横线。</p>
+                    </div>
+                    <div class="field">
+                        <label for="newTitle">书名</label>
+                        <input id="newTitle" type="text" name="title" placeholder="妖刀记">
+                    </div>
+                    <div class="field">
+                        <label for="newAuthor">作者</label>
+                        <input id="newAuthor" type="text" name="author">
+                    </div>
+                    <div class="form-actions">
+                        <button type="submit" class="btn">建书</button>
+                    </div>
+                </form>
+            </section>
+
+            <section class="panel">
+                <div class="panel-head"><h2>目录约定</h2></div>
+                <dl class="kv">
+                    <dt>书根</dt>
+                    <dd class="mono break">content/books/&lt;code&gt;/</dd>
+                    <dt>正文</dt>
+                    <dd class="mono break">chapters/c0001.md</dd>
+                    <dt>AI 产物</dt>
+                    <dd class="mono break">_ai/local/c0001.json</dd>
+                    <dt>词条</dt>
+                    <dd class="mono break">库 fw_entity（md 仅留档）</dd>
+                </dl>
+            </section>
+        </aside>
+    </div>
+
+</main>
+</body>
+</html>

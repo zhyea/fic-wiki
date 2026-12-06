@@ -147,6 +147,50 @@ code {
     padding: 2px 10px;
 }
 
+/* ---------------------------------------------------------------- 区导航
+   两级导航的第一级：工作台（生产） / 图书 Wiki（成品）。
+   第二级是 .zonebar，占满第二行，与上面的区切换不抢宽度。 */
+
+.topbar {
+    flex-wrap: wrap;
+    row-gap: 8px;
+}
+
+.zones {
+    display: flex;
+    gap: 2px;
+    padding: 3px;
+    border-radius: 10px;
+    background: #EEF1F5;
+}
+
+.zones .zone {
+    padding: 5px 14px;
+    border-radius: 8px;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.zones .zone:hover {
+    color: var(--text);
+    text-decoration: none;
+}
+
+.zones .zone.on {
+    background: var(--panel);
+    color: var(--text);
+    font-weight: 600;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, .08);
+}
+
+.topbar .zonebar {
+    flex-basis: 100%;
+    margin: 0;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+}
+
 /* 切书器：长书名不能把导航挤走，所以限宽 + 省略 */
 .book-switch {
     display: flex;
@@ -1294,3 +1338,72 @@ code {
 .kind-恋慕 { background: #FCEBF3; color: #9B2E64; }
 .kind-敌对 { background: #FDF0E3; color: #9A5410; }
 .kind-宿敌 { background: #F9E3E1; color: #8C2A22; }
+
+/* ---------------------------------------------------------------- 词条编辑 */
+
+.rel-row {
+    padding: 12px 0;
+    border-bottom: 1px dashed var(--line);
+}
+.rel-row:last-child { border-bottom: none; }
+
+.rel-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+.rel-line label {
+    font-size: 12px;
+    color: var(--muted);
+}
+.rel-line select { min-width: 220px; }
+.rel-line .rel-kind { width: 110px; }
+.rel-line .rel-refs { width: 160px; }
+
+.rel-row select,
+.rel-row input,
+.rel-row textarea {
+    border: 1px solid #AAAAAA;
+    border-radius: 4px;
+    padding: 6px 8px;
+    font: inherit;
+    background: #fff;
+}
+.rel-row textarea.rel-quote { width: 100%; }
+.rel-row .rel-note { width: 100%; margin-top: 6px; }
+
+/* ---------------------------------------------------------------- 任务日志 */
+
+/*
+  日志按行渲染成一个个 div，而不是一整个 <pre> + join('\n')：
+  换行符在 Thymeleaf 字符串字面量里要靠 SpEL 转义，容易出岔；逐行输出没有这个问题，
+  也顺手让每行独立可换行（长 JSON 不会把页面顶出横向滚动条）。
+*/
+.log {
+    background: #0F1420;
+    color: #D6DEEB;
+    border: 1px solid #1B2436;
+    border-radius: 10px;
+    padding: 12px 14px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12.5px;
+    line-height: 1.65;
+    max-height: 62vh;
+    overflow: auto;
+}
+
+.log-line {
+    white-space: pre-wrap;
+    word-break: break-word;
+    min-height: 1.65em;
+}
+
+.log-empty { color: #7A8699; }
+
+.kpi strong.small-strong {
+    font-size: 17px;
+    line-height: 1.5;
+    padding-top: 6px;
+}

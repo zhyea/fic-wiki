@@ -14,7 +14,7 @@ import java.util.List;
 @Mapper
 public interface MemoryChapterMapper {
 
-    @Select("select chapter_id, reviewed, note from memory_chapter "
+    @Select("select chapter_id, reviewed, note from fw_memory_chapter "
             + "where book_code = #{bookCode} order by chapter_id")
     @ConstructorArgs({
             @Arg(column = "chapter_id", javaType = String.class),
@@ -23,7 +23,7 @@ public interface MemoryChapterMapper {
     })
     List<ChapterRow> selectByBook(@Param("bookCode") String bookCode);
 
-    @Insert("insert into memory_chapter(book_code, chapter_id, reviewed, note) "
+    @Insert("insert into fw_memory_chapter(book_code, chapter_id, reviewed, note) "
             + "values(#{bookCode}, #{chapterId}, #{reviewed}, #{note}) "
             + "on duplicate key update reviewed = values(reviewed), note = values(note)")
     int upsert(@Param("bookCode") String bookCode,
@@ -31,12 +31,12 @@ public interface MemoryChapterMapper {
                @Param("reviewed") boolean reviewed,
                @Param("note") String note);
 
-    @Delete("delete from memory_chapter where book_code = #{bookCode} and chapter_id = #{chapterId}")
+    @Delete("delete from fw_memory_chapter where book_code = #{bookCode} and chapter_id = #{chapterId}")
     int delete(@Param("bookCode") String bookCode, @Param("chapterId") String chapterId);
 
-    @Delete("delete from memory_chapter where book_code = #{bookCode}")
+    @Delete("delete from fw_memory_chapter where book_code = #{bookCode}")
     int deleteAll(@Param("bookCode") String bookCode);
 
-    @Select("select count(*) from memory_chapter where book_code = #{bookCode}")
+    @Select("select count(*) from fw_memory_chapter where book_code = #{bookCode}")
     int count(@Param("bookCode") String bookCode);
 }

@@ -2,6 +2,7 @@ spring:
   profiles:
     # 不带 --spring.profiles.active 时默认进本地工作台；显式指定 active 会覆盖它
     default: studio
+    active: studio
 #  main:
 #    web-application-type: none
 #    banner-mode: "off"

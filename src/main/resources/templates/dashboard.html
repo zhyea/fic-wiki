@@ -114,7 +114,7 @@
                     <dt>num_ctx</dt>
                     <dd class="mono" th:text="${dashboard.numCtx}">8192</dd>
                 </dl>
-                <a class="btn btn-ghost" th:href="@{/settings}">前往配置</a>
+                <a class="btn btn-ghost" th:href="@{/workbench/model}">前往模型配置</a>
             </section>
 
             <section class="panel">
@@ -131,7 +131,7 @@
                         <span th:if="${dashboard.entityCount > 0}"
                               th:text="'词条 ' + ${dashboard.entityCount} + ' 条'">词条 0 条</span>
                         <span th:if="${dashboard.entityCount == 0}">
-                            尚无词条 —— <a th:href="@{/graph}">关系图</a>只有空态，需先跑 AI 管线（P3）
+                            尚无词条 —— 去<a th:href="@{/workbench/pipeline}">初始化处理</a>跑抽取与归并
                         </span>
                     </li>
                     <li class="ok">

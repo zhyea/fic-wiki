@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${pageTitle})}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar(${active})}"></header>
+
+<main class="wrap">
+
+    <section class="page-head">
+        <div>
+            <h1>初始化处理</h1>
+            <p class="sub">
+                导入正文之后的两步：<strong>AI 抽取</strong> → <strong>归并词条</strong>
+                <span class="dot">·</span>
+                分钟级动作一律后台跑，提交后直接进日志页
+                <span class="dot">·</span>
+                同一时间只跑一个任务
+            </p>
+        </div>
+        <div class="head-actions" th:if="${current != null}">
+            <a class="btn btn-ghost" th:href="@{/workbench/import(book=${current.code()})}">再导一本</a>
+            <a class="btn" th:href="@{/graph(book=${current.code()})}">看词条 →</a>
+        </div>
+    </section>
+
+    <div th:if="${ok != null}" class="alert alert-ok" th:text="${ok}">已导入正文</div>
+    <div th:if="${error != null}" class="alert alert-error" th:text="${error}">抽取失败</div>
+
+    <div th:if="${running != null}" class="alert alert-warn">
+        <strong>有任务在跑：</strong>
+        <span th:text="${running.label}">AI 抽取</span>
+        <span>（</span><span class="mono" th:text="${running.bookCode}">yedaoji</span><span>）</span>
+        <a th:href="@{/tasks/{id}(id=${running.id})}">看日志 →</a>
+        <p class="help">
+            抽取和归并都要写同一本书的产物，并发的两个任务只会互相踩 —— 前一个跑完再提交下一个。
+        </p>
+    </div>
+
+    <section class="panel empty-panel" th:if="${current == null}">
+        <h2>还没有书</h2>
+        <p>先去<a th:href="@{/workbench/import}">图书导入</a>建一本并导入正文，这里才有东西可跑。</p>
+    </section>
+
+    <th:block th:if="${current != null}">
+
+        <section class="kpis">
+            <div class="kpi">
+                <span class="kpi-label">章节</span>
+                <strong th:text="${chapters}">130</strong>
+                <em th:text="${current.code()}">yedaoji</em>
+            </div>
+            <div class="kpi">
+                <span class="kpi-label">已抽取</span>
+                <strong th:text="${extracted}">130</strong>
+                <em th:text="${extractPercent} + '% 章节有 _ai/local/*.json'">100%</em>
+            </div>
+            <div class="kpi">
+                <span class="kpi-label">词条</span>
+                <strong th:text="${entities}">44</strong>
+                <em>库 fw_entity</em>
+            </div>
+            <div class="kpi">
+                <span class="kpi-label">判定</span>
+                <strong class="small-strong" th:text="${people}">12 人 · 22 关系</strong>
+                <em>人工保留 / 归并 / 否决</em>
+            </div>
+        </section>
+
+        <div class="cols">
+
+            <!-- 步骤 1 -->
+            <section class="panel">
+                <div class="panel-head">
+                    <h2>步骤 1 · AI 抽取</h2>
+                    <span class="hint">逐章读正文，抽出人名与关系，落 <code>_ai/local/&lt;章节&gt;.json</code></span>
+                </div>
+                <p class="help">
+                    已抽取的章节默认跳过 —— 重跑一次不该重烧一遍 GPU。要重抽用 <code>--force</code>
+                    （这里没有，够用的时候再说）。模型参数在「模型配置」里，改完下一次生效。
+                </p>
+                <form th:action="@{/workbench/pipeline/extract}" method="post" class="form">
+                    <input type="hidden" name="book" th:value="${current.code()}">
+                    <div class="field">
+                        <label for="limit">只跑前几章（可选）</label>
+                        <input id="limit" type="number" name="limit" min="1" step="1"
+                               placeholder="留空 = 全部">
+                        <p class="help">
+                            试参数时先跑 3~5 章看产物质地，别一上来就整本。留空表示全书。
+                        </p>
+                    </div>
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-primary" th:disabled="${running != null}">开始抽取</button>
+                        <span class="muted small">
+                            <span th:if="${running == null}">提交后跳到任务页，日志会实时往上滚</span>
+                            <span th:if="${running != null}">有任务在跑，等它结束</span>
+                        </span>
+                    </div>
+                </form>
+            </section>
+
+            <aside class="side">
+
+                <!-- 步骤 2 -->
+                <section class="panel">
+                    <div class="panel-head">
+                        <h2>步骤 2 · 归并词条</h2>
+                    </div>
+                    <p class="help">
+                        把各章抽到的人名/关系按别名归并成词条，直接写库（<code>fw_entity</code>）。
+                        写完就能在图书区的「词条」里审。
+                    </p>
+                    <form th:action="@{/workbench/pipeline/merge}" method="post" class="form">
+                        <input type="hidden" name="book" th:value="${current.code()}">
+                        <div class="field">
+                            <label>覆盖</label>
+                            <label class="check">
+                                <input type="checkbox" name="force" value="true">
+                                <span>连人工改过的词条一起覆盖</span>
+                            </label>
+                            <p class="help">
+                                默认跳过 <code>source=edit</code> 的词条 —— 归并是机器产物，
+                                不该把手改过的正文冲掉。确实要以抽取结果为准时才勾。
+                            </p>
+                        </div>
+                        <div class="form-actions">
+                            <button type="submit" class="btn" th:disabled="${running != null}">开始归并</button>
+                        </div>
+                    </form>
+                </section>
+
+                <section class="panel">
+                    <div class="panel-head"><h2>这两步在干什么</h2></div>
+                    <ol class="steps">
+                        <li>
+                            <strong>抽取</strong>
+                            <span>按 <code>chunk-chars</code> 切块送模型，每章一份 JSON（人名、关系、原文出处）。</span>
+                        </li>
+                        <li>
+                            <strong>归并</strong>
+                            <span>跨章合并同一人、按别名去重，写成词条；同时给出判定候选（哪些像噪声）。</span>
+                        </li>
+                        <li>
+                            <strong>之后</strong>
+                            <span>去图书区「审稿」做人工判定，再去「词条」改正文，最后「生成站点」。</span>
+                        </li>
+                    </ol>
+                </section>
+
+            </aside>
+        </div>
+
+        <section class="panel" th:if="${!#lists.isEmpty(recentTasks)}">
+            <div class="panel-head">
+                <h2>最近任务</h2>
+                <span class="hint">只留最近 20 个，日志每任务最多 400 行</span>
+            </div>
+            <table class="table">
+                <thead>
+                <tr>
+                    <th>任务</th>
+                    <th>书</th>
+                    <th>状态</th>
+                    <th>开始</th>
+                    <th></th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="t : ${recentTasks}">
+                    <td th:text="${t.label}">AI 抽取</td>
+                    <td class="mono" th:text="${t.bookCode}">yedaoji</td>
+                    <td th:text="${t.statusText}">完成</td>
+                    <td class="mono small" th:text="${t.startedAtText}">2026-12-06 11:00:00</td>
+                    <td class="row-actions">
+                        <a class="link-quiet" th:href="@{/tasks/{id}(id=${t.id})}">日志</a>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </section>
+
+    </th:block>
+
+</main>
+</body>
+</html>

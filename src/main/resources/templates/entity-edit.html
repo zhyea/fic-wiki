@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${pageTitle})}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar(${active})}"></header>
+
+<main class="wrap">
+
+    <section class="page-head">
+        <div>
+            <h1>编辑词条</h1>
+            <p class="sub">
+                <span th:text="${entity.title}">采蓝</span>
+                <span class="dot">·</span>
+                <code th:text="${entity.id}">char-cai-lan</code>
+                <span class="dot">·</span>
+                <span th:text="${entity.type == null ? '' : entity.type.code()}">character</span>
+            </p>
+            <p class="help">
+                保存<strong>直接写进数据库</strong>（<code>fw_entity</code>），不动 <code>wiki/</code> 下的 Markdown。
+                词条的真身在库里，页面、关系图、check、build 都读库；
+                <code>wiki/*.md</code> 只剩导入源与留档快照。
+            </p>
+        </div>
+        <a class="btn btn-ghost" th:href="@{/graph/{id}(id=${entity.id})}">返回关系图</a>
+    </section>
+
+    <div th:if="${warn != null}" class="alert alert-error">
+        <strong>提示：</strong><span th:text="${warn}">file 模式不可编辑</span>
+    </div>
+
+    <div th:if="${!#lists.isEmpty(errors)}" class="alert alert-error">
+        <strong>保存失败，未写入：</strong>
+        <ul><li th:each="e : ${errors}" th:text="${e}"></li></ul>
+    </div>
+
+    <form th:action="@{/graph/{id}/edit(id=${entity.id})}" th:object="${form}" method="post" class="form">
+
+        <div class="cols">
+            <section class="panel">
+                <div class="panel-head">
+                    <h2>基本信息</h2>
+                    <span class="hint">id 与类型不可改 —— 关系 target 与文件名都锚在 id 上</span>
+                </div>
+
+                <div class="field">
+                    <label for="title">标题</label>
+                    <input id="title" type="text" th:field="*{title}" placeholder="采蓝">
+                </div>
+
+                <div class="field">
+                    <label for="status">状态</label>
+                    <select id="status" th:field="*{status}">
+                        <option value="draft">draft · 草稿</option>
+                        <option value="published">published · 已发布</option>
+                        <option value="archived">archived · 归档</option>
+                    </select>
+                </div>
+
+                <div class="field">
+                    <label for="spoilerLevel">剧透等级</label>
+                    <input id="spoilerLevel" type="number" min="0" max="9" th:field="*{spoilerLevel}">
+                    <p class="help">0 = 无剧透；数字越大越靠后，站点按它做遮蔽。</p>
+                </div>
+
+                <div class="field">
+                    <label for="firstAppear">首次出现</label>
+                    <input id="firstAppear" type="text" th:field="*{firstAppear}" placeholder="c0001" spellcheck="false">
+                </div>
+
+                <div class="field">
+                    <label for="faction">阵营</label>
+                    <input id="faction" type="text" th:field="*{faction}" placeholder="水月停轩">
+                    <p class="help">留空则不写该键，关系图按空阵营着色。</p>
+                </div>
+            </section>
+
+            <section class="panel">
+                <div class="panel-head">
+                    <h2>别名与标签</h2>
+                    <span class="hint">一行一个；别名里带逗号不会被劈开</span>
+                </div>
+
+                <div class="field">
+                    <label for="aliases">别名</label>
+                    <textarea id="aliases" th:field="*{aliases}" rows="6" spellcheck="false"
+                              placeholder="红姐&#10;万里枫江"></textarea>
+                </div>
+
+                <div class="field">
+                    <label for="tags">标签</label>
+                    <textarea id="tags" th:field="*{tags}" rows="6" spellcheck="false"
+                              placeholder="水月停轩&#10;二掌院"></textarea>
+                </div>
+            </section>
+        </div>
+
+        <section class="panel">
+            <div class="panel-head">
+                <h2>关系</h2>
+                <span class="hint">引文必须是正文里的逐字片段，build 期会做字面校验</span>
+            </div>
+
+            <div id="rel-rows">
+                <div class="rel-row" th:each="r, st : *{relations}">
+                    <div class="rel-line">
+                        <label>目标</label>
+                        <select th:name="'relations[' + ${st.index} + '].target'">
+                            <option value="">— 选择词条 —</option>
+                            <option th:each="e : ${entities}" th:value="${e.id}"
+                                    th:text="${e.title} + ' · ' + ${e.id}"
+                                    th:selected="${e.id == r.target}">黄缨 · char-huang-ying</option>
+                        </select>
+
+                        <label>类型</label>
+                        <input type="text" th:name="'relations[' + ${st.index} + '].kind'"
+                               th:value="${r.kind}" placeholder="师徒" class="rel-kind">
+
+                        <label>出处</label>
+                        <input type="text" th:name="'relations[' + ${st.index} + '].sourceRefs'"
+                               th:value="${r.sourceRefs}" placeholder="c0003, c0007" class="rel-refs">
+
+                        <button type="button" class="btn btn-sm btn-ghost" onclick="removeRel(this)">删除</button>
+                    </div>
+                    <textarea th:name="'relations[' + ${st.index} + '].quote'" th:text="${r.quote}"
+                              rows="2" placeholder="原文逐字引用…" class="rel-quote"></textarea>
+                    <input type="text" th:name="'relations[' + ${st.index} + '].note'" th:value="${r.note}"
+                           placeholder="备注（可选）" class="rel-note">
+                </div>
+            </div>
+
+            <p class="muted small" th:if="${#lists.isEmpty(form.relations)}">还没有关系。点下面的按钮加一条。</p>
+
+            <template id="rel-tpl">
+                <div class="rel-row">
+                    <div class="rel-line">
+                        <label>目标</label>
+                        <select name="relations[0].target">
+                            <option value="">— 选择词条 —</option>
+                            <option th:each="e : ${entities}" th:value="${e.id}"
+                                    th:text="${e.title} + ' · ' + ${e.id}">黄缨 · char-huang-ying</option>
+                        </select>
+                        <label>类型</label>
+                        <input type="text" name="relations[0].kind" placeholder="师徒" class="rel-kind">
+                        <label>出处</label>
+                        <input type="text" name="relations[0].sourceRefs" placeholder="c0003, c0007" class="rel-refs">
+                        <button type="button" class="btn btn-sm btn-ghost" onclick="removeRel(this)">删除</button>
+                    </div>
+                    <textarea name="relations[0].quote" rows="2" placeholder="原文逐字引用…" class="rel-quote"></textarea>
+                    <input type="text" name="relations[0].note" placeholder="备注（可选）" class="rel-note">
+                </div>
+            </template>
+
+            <button type="button" class="btn btn-sm" onclick="addRel()">+ 添加一条关系</button>
+        </section>
+
+        <section class="panel">
+            <div class="panel-head">
+                <h2>正文</h2>
+                <span class="hint">Markdown；front matter 由上面的表单维护，这里只写正文</span>
+            </div>
+            <div class="field">
+                <textarea id="body" th:field="*{body}" rows="18" spellcheck="false"
+                          placeholder="## 出处&#10;&#10;> 原文引文…"></textarea>
+            </div>
+        </section>
+
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary">保存</button>
+            <a class="btn btn-ghost" th:href="@{/graph/{id}(id=${entity.id})}">取消</a>
+            <span class="muted small">写入数据库，不改 .md</span>
+        </div>
+    </form>
+
+</main>
+
+<script th:inline="none">
+    // 关系行增删：后端按 relations[i].xxx 绑定，所以每次变动都要重新编号。
+    function renumber() {
+        document.querySelectorAll('#rel-rows .rel-row').forEach(function (row, i) {
+            row.querySelectorAll('[name]').forEach(function (el) {
+                el.name = el.name.replace(/relations\[\d+]/, 'relations[' + i + ']');
+            });
+        });
+    }
+
+    function addRel() {
+        var tpl = document.getElementById('rel-tpl');
+        document.getElementById('rel-rows').appendChild(tpl.content.cloneNode(true));
+        renumber();
+    }
+
+    function removeRel(btn) {
+        btn.closest('.rel-row').remove();
+        renumber();
+    }
+</script>
+
+</body>
+</html>

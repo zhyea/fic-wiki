@@ -15,13 +15,19 @@ import org.chobit.ficwiki.web.view.StudioViews;
 import org.chobit.ficwiki.wiki.EgoGraphBuilder;
 import org.chobit.ficwiki.wiki.EntityCatalog;
 import org.chobit.ficwiki.wiki.EntityCatalogLoader;
+import org.chobit.ficwiki.wiki.EntityImporter;
+import org.chobit.ficwiki.wiki.EntityStore;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -42,17 +48,23 @@ public class StudioController {
 
     private final ChapterLoader chapterLoader;
     private final EntityCatalogLoader entityCatalogLoader;
+    private final EntityImporter entityImporter;
+    private final EntityStore entityStore;
     private final StudioSettingsStore settingsStore;
     private final CurrentBook currentBook;
     private final WikiProperties props;
 
     public StudioController(ChapterLoader chapterLoader,
                             EntityCatalogLoader entityCatalogLoader,
+                            EntityImporter entityImporter,
+                            EntityStore entityStore,
                             StudioSettingsStore settingsStore,
                             CurrentBook currentBook,
                             WikiProperties props) {
         this.chapterLoader = chapterLoader;
         this.entityCatalogLoader = entityCatalogLoader;
+        this.entityImporter = entityImporter;
+        this.entityStore = entityStore;
         this.settingsStore = settingsStore;
         this.currentBook = currentBook;
         this.props = props;
@@ -257,9 +269,28 @@ public class StudioController {
         model.addAttribute("novelTitle", book.title());
         model.addAttribute("entities", rows);
         model.addAttribute("errors", catalog.errors());
+        model.addAttribute("storedCount", storedCount(book.code()));
+        model.addAttribute("dbMode", entityStore.enabled());
         model.addAttribute("wikiPath", props.contentRoot().relativize(book.paths().wiki()).toString()
                 .replace('\\', '/'));
         return "graph";
+    }
+
+    /** 把 wiki/*.md 导入词条库。只在库里还没有这本书的词条时有意义（关系图页的横幅入口）。 */
+    @PostMapping("/graph/import")
+    public String importEntities(HttpServletRequest request) {
+        BookEnv book = currentBook.resolve(request);
+        if (book == null) {
+            return "redirect:/workbench";
+        }
+        try {
+            EntityImporter.Result result = entityImporter.run(book.paths(), false);
+            return "redirect:/graph?imported=" + result.imported()
+                    + "&skipped=" + result.skipped()
+                    + "&failed=" + result.errors().size();
+        } catch (IOException e) {
+            return "redirect:/graph?warn=" + urlEncode(e.getMessage());
+        }
     }
 
     @GetMapping("/graph/{id}")
@@ -283,7 +314,95 @@ public class StudioController {
         return "ego";
     }
 
+    // ---------------------------------------------------------------- 词条编辑
+
+    @GetMapping("/graph/{id}/edit")
+    public String editEntity(@PathVariable String id, HttpServletRequest request, Model model) {
+        BookEnv book = currentBook.resolve(request);
+        if (book == null) {
+            return "redirect:/workbench";
+        }
+        EntityCatalog catalog = entityCatalogLoader.load(book.paths());
+        Entity center = catalog.byId().get(id);
+        if (center == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "词条不存在: " + id);
+        }
+        if (!entityStore.enabled()) {
+            model.addAttribute("warn", "当前是 file 模式（wiki.memory.mode=file），没有地方保存词条；"
+                    + "改成 db 模式后编辑才可用。");
+        }
+        model.addAttribute("active", "graph");
+        model.addAttribute("pageTitle", "编辑 " + center.title());
+        model.addAttribute("novelTitle", book.title());
+        model.addAttribute("entity", center);
+        model.addAttribute("form", EntityForm.of(center));
+        model.addAttribute("entities", catalog.entities());
+        model.addAttribute("errors", List.of());
+        return "entity-edit";
+    }
+
+    @PostMapping("/graph/{id}/edit")
+    public String saveEntity(@PathVariable String id,
+                             @ModelAttribute("form") EntityForm form,
+                             HttpServletRequest request, Model model) {
+        BookEnv book = currentBook.resolve(request);
+        if (book == null) {
+            return "redirect:/workbench";
+        }
+        EntityCatalog catalog = entityCatalogLoader.load(book.paths());
+        Entity center = catalog.byId().get(id);
+        if (center == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "词条不存在: " + id);
+        }
+
+        List<String> errors = new ArrayList<>();
+        for (EntityForm.RelationForm rf : form.getRelations()) {
+            String target = rf.getTarget() == null ? "" : rf.getTarget().strip();
+            if (!target.isEmpty() && !catalog.byId().containsKey(target)) {
+                errors.add("关系目标不存在: " + target);
+            }
+        }
+        Entity updated = form.toEntity(center, errors);
+
+        if (errors.isEmpty()) {
+            try {
+                entityStore.save(book.code(), updated, EntityStore.SOURCE_EDIT);
+                return "redirect:/graph/" + id + "?saved=1";
+            } catch (IOException e) {
+                errors.add("保存失败: " + e.getMessage());
+            }
+        }
+
+        model.addAttribute("active", "graph");
+        model.addAttribute("pageTitle", "编辑 " + center.title());
+        model.addAttribute("novelTitle", book.title());
+        model.addAttribute("entity", center);
+        model.addAttribute("entities", catalog.entities());
+        model.addAttribute("errors", errors);
+        return "entity-edit";
+    }
+
     // ---------------------------------------------------------------- 工具
+
+    /**
+     * 库里这本书有多少条词条。{@code -1} = 库不可用或当前是 file 模式。
+     * 这个数只用来决定关系图页要不要显示「还没入库」的横幅，取不到就当没有，不在页面上抛错。
+     */
+    private int storedCount(String bookCode) {
+        if (!entityStore.enabled()) {
+            return -1;
+        }
+        try {
+            return entityStore.count(bookCode);
+        } catch (DataAccessException e) {
+            return -1;
+        }
+    }
+
+    private static String urlEncode(String text) {
+        return java.net.URLEncoder.encode(text == null ? "" : text,
+                java.nio.charset.StandardCharsets.UTF_8);
+    }
 
     static Map<Integer, String> volumeTitles(BookMeta meta) {
         Map<Integer, String> titles = new LinkedHashMap<>();

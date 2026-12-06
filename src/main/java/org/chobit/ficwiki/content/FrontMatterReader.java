@@ -79,7 +79,13 @@ public final class FrontMatterReader {
         return new Parsed(frontMatter, body, close + 2);
     }
 
-    static String normalize(String text) {
+    /**
+     * 统一换行符并去掉 BOM。
+     *
+     * <p>public 是因为写回侧（{@code EntityWriter}）必须用同一套规范化 —— 读写两边对换行的判断
+     * 一旦不一致，就会出现「内容没改却整份 diff」。
+     */
+    public static String normalize(String text) {
         String t = text.replace("\r\n", "\n").replace("\r", "\n");
         if (!t.isEmpty() && t.charAt(0) == '\uFEFF') {
             t = t.substring(1);

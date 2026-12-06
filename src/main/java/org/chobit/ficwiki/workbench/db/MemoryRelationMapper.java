@@ -14,7 +14,7 @@ import java.util.List;
 @Mapper
 public interface MemoryRelationMapper {
 
-    @Select("select relation_key, decision, note from memory_relation "
+    @Select("select relation_key, decision, note from fw_memory_relation "
             + "where book_code = #{bookCode} order by relation_key")
     @ConstructorArgs({
             @Arg(column = "relation_key", javaType = String.class),
@@ -23,7 +23,7 @@ public interface MemoryRelationMapper {
     })
     List<RelationRow> selectByBook(@Param("bookCode") String bookCode);
 
-    @Insert("insert into memory_relation(book_code, relation_key, decision, note) "
+    @Insert("insert into fw_memory_relation(book_code, relation_key, decision, note) "
             + "values(#{bookCode}, #{relationKey}, #{decision}, #{note}) "
             + "on duplicate key update decision = values(decision), note = values(note)")
     int upsert(@Param("bookCode") String bookCode,
@@ -31,12 +31,12 @@ public interface MemoryRelationMapper {
                @Param("decision") String decision,
                @Param("note") String note);
 
-    @Delete("delete from memory_relation where book_code = #{bookCode} and relation_key = #{relationKey}")
+    @Delete("delete from fw_memory_relation where book_code = #{bookCode} and relation_key = #{relationKey}")
     int delete(@Param("bookCode") String bookCode, @Param("relationKey") String relationKey);
 
-    @Delete("delete from memory_relation where book_code = #{bookCode}")
+    @Delete("delete from fw_memory_relation where book_code = #{bookCode}")
     int deleteAll(@Param("bookCode") String bookCode);
 
-    @Select("select count(*) from memory_relation where book_code = #{bookCode}")
+    @Select("select count(*) from fw_memory_relation where book_code = #{bookCode}")
     int count(@Param("bookCode") String bookCode);
 }

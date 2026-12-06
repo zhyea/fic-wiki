@@ -15,6 +15,7 @@ import org.chobit.ficwiki.validate.Severity;
 import org.chobit.ficwiki.validate.WikiValidator;
 import org.chobit.ficwiki.wiki.EntityCatalog;
 import org.chobit.ficwiki.wiki.EntityCatalogLoader;
+import org.chobit.ficwiki.wiki.EntityStore;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.stereotype.Component;
 
@@ -32,13 +33,15 @@ public class CheckCommand {
 
     private final ChapterLoader chapterLoader;
     private final EntityCatalogLoader catalogLoader;
+    private final EntityStore entityStore;
     private final BookResolver resolver;
     private final WikiProperties props;
 
     public CheckCommand(ChapterLoader chapterLoader, EntityCatalogLoader catalogLoader,
-                        BookResolver resolver, WikiProperties props) {
+                        EntityStore entityStore, BookResolver resolver, WikiProperties props) {
         this.chapterLoader = chapterLoader;
         this.catalogLoader = catalogLoader;
+        this.entityStore = entityStore;
         this.resolver = resolver;
         this.props = props;
     }
@@ -93,9 +96,9 @@ public class CheckCommand {
         return errors > 0 ? WikiExitCode.VALIDATION_FAILED : WikiExitCode.OK;
     }
 
-    /** 提示里的词条目录写法：{@code content/books/<code>/wiki}，别让人按老的 content/wiki 去找。 */
+    /** 提示里的词条位置：db 模式是库表，file 模式才是 {@code content/books/<code>/wiki}。 */
     private String wikiLabel(BookEnv book) {
-        return label(book.paths().wiki());
+        return entityStore.enabled() ? "db:fw_entity" : label(book.paths().wiki());
     }
 
     private String chaptersLabel(BookEnv book) {
