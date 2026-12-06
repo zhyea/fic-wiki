@@ -12,10 +12,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mybatis.spring.SqlSessionFactoryBean;
 import org.mybatis.spring.SqlSessionTemplate;
-import org.springframework.boot.env.YamlPropertySourceLoader;
-import org.springframework.core.env.PropertySource;
 import org.springframework.core.io.ClassPathResource;
-import org.springframework.core.io.FileSystemResource;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.init.ScriptUtils;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -25,7 +22,6 @@ import com.zaxxer.hikari.HikariDataSource;
 import java.io.IOException;
 import java.sql.Connection;
 import java.sql.SQLException;
-import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -43,9 +39,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <p>建表直接执行 {@code db/schema.sql} —— 与生产同一份脚本。脚本一旦和 mapper 的列对不上，
  * 这个测试会先红，而不是等到运行时。
  *
- * <p>口令从三个地方取，都取不到就跳过（skipped，不是 pass）：
- * {@code -Dficwiki.test.db.password=...} → 环境变量 {@code FIC_WIKI_DB_PASSWORD} →
- * {@code config/local.yml}。库名固定 {@code fic_wiki_test}，不碰正式库。
+ * <p>口令从两个地方取，都取不到就跳过（skipped，不是 pass）：
+ * {@code -Dficwiki.test.db.password=...} → 环境变量 {@code FIC_WIKI_DB_PASSWORD}。
+ * 库名固定 {@code fic_wiki_test}，不碰正式库。
  */
 class MybatisMemoryStoreTest {
 
@@ -66,7 +62,7 @@ class MybatisMemoryStoreTest {
     void requireDatabase() throws Exception {
         String password = password();
         Assumptions.assumeTrue(password != null,
-                "跳过：未提供测试库口令（-Dficwiki.test.db.password / FIC_WIKI_DB_PASSWORD / config/local.yml）");
+                "跳过：未提供测试库口令（-Dficwiki.test.db.password / FIC_WIKI_DB_PASSWORD）");
         if (store == null) {
             buildInfrastructure(password);
         }
@@ -300,30 +296,6 @@ class MybatisMemoryStoreTest {
         if (v != null) {
             return v;
         }
-        v = System.getenv("FIC_WIKI_DB_PASSWORD");
-        if (v != null) {
-            return v;
-        }
-        return fromLocalConfig();
-    }
-
-    /** 与运行期同一份凭据来源，避免测试和手工运行用两个口令。 */
-    private static String fromLocalConfig() {
-        FileSystemResource resource = new FileSystemResource("config/local.yml");
-        if (!resource.exists()) {
-            return null;
-        }
-        try {
-            List<PropertySource<?>> sources = new YamlPropertySourceLoader().load("local", resource);
-            for (PropertySource<?> source : sources) {
-                Object value = source.getProperty("spring.datasource.password");
-                if (value != null && !value.toString().isBlank()) {
-                    return value.toString();
-                }
-            }
-        } catch (IOException | RuntimeException e) {
-            return null;
-        }
-        return null;
+        return System.getenv("FIC_WIKI_DB_PASSWORD");
     }
 }

@@ -34,7 +34,7 @@ public record WikiProperties(
     /**
      * 项目根：{@code content/} 的上一级。
      *
-     * <p>只给「跟项目走、跟书无关」的东西用（{@code config/studio.yml}）。
+     * <p>只给「跟项目走、跟书无关」的东西用（例如 {@code check} 输出相对路径）。
      * 书的目录一律从 {@code content/books/<code>} 推导，别在这里拼。
      */
     public Path projectRoot() {
@@ -59,6 +59,7 @@ public record WikiProperties(
             int numCtx,
             double temperature,
             int numPredict,
+            int chunkChars,
             String keepAlive,
             int timeoutSeconds
     ) {

@@ -11,7 +11,7 @@
         <div>
             <h1>配置</h1>
             <p class="sub">
-                模型是本机全局（<code>config/studio.yml</code>）
+                模型是本机全局（<code>~/.fic-wiki/&lt;项目&gt;/studio.yml</code>）
                 <span class="dot">·</span>
                 生成配置按书（<code>content/books/&lt;code&gt;/book.yml</code>）
                 <span class="dot">·</span>
@@ -112,7 +112,7 @@
 
                 <div class="form-actions">
                     <button type="submit" class="btn btn-primary">保存模型配置</button>
-                    <span class="muted small">写入 <code th:text="${configPath}">config/studio.yml</code></span>
+                    <span class="muted small">写入 <code th:text="${configPath}">~/.fic-wiki/fic-wiki/studio.yml</code></span>
                 </div>
             </form>
         </section>
@@ -145,7 +145,7 @@
                 <div class="panel-head"><h2>配置来源</h2></div>
                 <dl class="kv">
                     <dt>模型文件</dt>
-                    <dd class="mono break" th:text="${configPath}">config/studio.yml</dd>
+                    <dd class="mono break" th:text="${configPath}">~/.fic-wiki/fic-wiki/studio.yml</dd>
                     <dt>状态</dt>
                     <dd th:text="${configExists} ? '已存在（覆盖默认值）' : '未创建（当前用 application.yml 默认值）'">未创建</dd>
                     <dt>修改时间</dt>

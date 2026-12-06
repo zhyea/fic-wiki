@@ -18,8 +18,10 @@ import java.util.List;
 /**
  * studio 模型配置的读写（<b>全局，不按书</b>）。
  *
- * <p>落盘位置固定在项目根的 {@code config/studio.yml}：jar 内的 application.yml 无法回写，
- * 因此页面保存的值单独存一份覆盖层。读取时以 {@code wiki.ollama} 为默认值，文件存在则整体覆盖。
+ * <p>默认值全部来自 classpath 的 {@code application.yml}（{@code wiki.ollama}），页面保存的改动
+ * 写进用户目录 {@code ~/.fic-wiki/<项目目录名>/studio.yml}。为什么不写进项目：
+ * classpath 在打包后的 jar 里只读，开发态的 {@code target/classes} 又是构建产物（{@code mvn clean} 会抹掉）；
+ * 而写回项目根会让运行期数据混进内容工作区。按项目目录名分一层，同机多份副本互不串味。
  *
  * <p>为什么模型是全局的、发布配置按书：模型属于「这台机器上装了什么」，换书不变；
  * 发布前缀、是否渲染正文这些是「这本书怎么发」，各自写在 {@code book.yml} 里。
@@ -36,9 +38,11 @@ public class StudioSettingsStore {
         this.props = props;
     }
 
-    /** 覆盖层文件：{@code <项目根>/config/studio.yml}。 */
+    /** 覆盖层文件：{@code ~/.fic-wiki/<项目目录名>/studio.yml}。 */
     public Path file() {
-        return props.projectRoot().resolve("config").resolve("studio.yml");
+        Path rootName = props.projectRoot().getFileName();
+        String scope = rootName == null ? "default" : rootName.toString();
+        return Path.of(System.getProperty("user.home"), ".fic-wiki", scope, "studio.yml");
     }
 
     public boolean exists() {
@@ -71,6 +75,9 @@ public class StudioSettingsStore {
             if (o.numPredict() > 0) {
                 s.setNumPredict(o.numPredict());
             }
+            if (o.chunkChars() > 0) {
+                s.setChunkChars(o.chunkChars());
+            }
             if (notBlank(o.keepAlive())) {
                 s.setKeepAlive(o.keepAlive());
             }
@@ -92,7 +99,7 @@ public class StudioSettingsStore {
             ModelSettings loaded = yaml.readValue(f.toFile(), ModelSettings.class);
             return merge(base, loaded);
         } catch (IOException e) {
-            log.warn("config/studio.yml 解析失败，回退 application.yml 默认值: {}", e.getMessage());
+            log.warn("studio.yml 解析失败，回退 application.yml 默认值: {}", e.getMessage());
             return base;
         }
     }
@@ -177,8 +184,8 @@ public class StudioSettingsStore {
         Path f = file();
         Files.createDirectories(f.getParent());
         String text = """
-                # studio「模型配置」页写入的覆盖层，优先于 application.yml 的 wiki.ollama。
-                # 该文件进 git：模型选择属于项目配置，不随机器变化。
+                # 设置页写入的模型覆盖层，优先于 application.yml 的 wiki.ollama。
+                # 本机私有，不进 git：~/.fic-wiki/<项目目录名>/studio.yml
                 base-url: "%s"
                 model: "%s"
                 num-ctx: %d

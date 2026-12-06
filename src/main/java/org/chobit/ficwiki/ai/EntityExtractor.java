@@ -84,7 +84,7 @@ public class EntityExtractor {
     }
 
     /**
-     * 一次抽取的运行参数。全部来自设置页（{@code config/studio.yml}），
+     * 一次抽取的运行参数。全部来自设置页（{@code studio.yml} 覆盖层 + {@code application.yml} 默认值），
      * 不在代码里留硬编码 —— 否则页面改完不生效，配置界面就是摆设。
      */
     public record RunConfig(

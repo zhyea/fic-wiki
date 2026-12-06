@@ -31,7 +31,7 @@ import java.util.List;
  * --force                忽略已有结果重跑
  * </pre>
  *
- * <p>参数默认全部来自 {@code config/studio.yml}（studio 设置页写入的那份），
+ * <p>参数默认全部来自设置页（{@code studio.yml} 覆盖层，缺项回落到 {@code application.yml}），
  * 命令行只做临时覆盖 —— 这样「界面改完即生效」不是一句空话。
  *
  * <p>断点续跑：结果文件存在且模型一致即跳过，中断后重跑从断点继续。

@@ -26,7 +26,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 配置页：<b>模型是全局的</b>（{@code config/studio.yml}），<b>生成配置按书</b>（{@code book.yml}）。
+ * 配置页：<b>模型是全局的</b>（用户目录的 {@code .fic-wiki/<项目>/studio.yml}），<b>生成配置按书</b>（{@code book.yml}）。
  *
  * <p>为什么这样切：模型属于「这台机器上装了什么」，换书不该变；发布前缀、是否渲染正文、
  * 校验门槛属于「这本书怎么发」，两本书各写各的。两件事放一张页面上是因为它们的改动动机相同

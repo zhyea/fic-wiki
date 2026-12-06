@@ -126,7 +126,7 @@
                           th:text="'num_ctx ' + ${settings.numCtx} + ' · num_predict ' + ${settings.numPredict}
                                  + ' · 分块 ' + ${settings.chunkChars} + ' 字 · temp ' + ${settings.temperature}">参数</span>
                 </div>
-                <p class="help">模型是全局的（<code th:text="${settings.configPath}">config/studio.yml</code>），所有书共用</p>
+                <p class="help">模型是全局的（<code th:text="${settings.configPath}">~/.fic-wiki/fic-wiki/studio.yml</code>），所有书共用</p>
             </section>
         </div>
 

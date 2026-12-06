@@ -6,8 +6,8 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 /**
  * studio 页面可编辑的模型配置。
  *
- * <p>默认值取自 {@code application.yml} 的 {@code wiki.ollama}；页面保存后写入
- * {@code config/studio.yml}，覆盖默认值。字段名与 YAML 的 kebab-case 键一一对应。
+ * <p>默认值取自 {@code application.yml} 的 {@code wiki.ollama}；页面保存后写入用户目录的
+ * {@code studio.yml}，覆盖默认值。字段名与 YAML 的 kebab-case 键一一对应。
  *
  * <p><b>为什么每个字段都挂 JsonAlias</b>：写盘用 kebab-case（给人读 YAML），
  * 页面提交用 camelCase（给 JS 用）。少了 alias，camelCase 的字段会被静默忽略、

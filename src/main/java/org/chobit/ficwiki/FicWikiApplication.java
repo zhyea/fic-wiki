@@ -25,8 +25,8 @@ public class FicWikiApplication {
 
         // 只有 CLI 模式（import / check / build）才立刻退出并把退出码交给系统；
         // studio 是常驻 servlet 容器，这里 exit 会把刚启动的服务直接关掉。
-        if (app.getWebApplicationType() == WebApplicationType.NONE) {
-            System.exit(SpringApplication.exit(ctx));
-        }
+//        if (app.getWebApplicationType() == WebApplicationType.NONE) {
+//            System.exit(SpringApplication.exit(ctx));
+//        }
     }
 }

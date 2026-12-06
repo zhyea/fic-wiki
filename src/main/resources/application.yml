@@ -2,13 +2,9 @@ spring:
   profiles:
     # 不带 --spring.profiles.active 时默认进本地工作台；显式指定 active 会覆盖它
     default: studio
-  config:
-    # 本机私有值（数据库口令）放这里，不进 git；缺文件不影响启动
-    import:
-      - optional:file:./config/local.yml
-  main:
-    web-application-type: none
-    banner-mode: "off"
+#  main:
+#    web-application-type: none
+#    banner-mode: "off"
   application:
     name: novel-wiki
 
@@ -17,6 +13,7 @@ spring:
     # createDatabaseIfNotExist=true：库不存在时由驱动建，省掉手工 CREATE DATABASE
     url: jdbc:mysql://127.0.0.1:3306/fic_wiki?createDatabaseIfNotExist=true&useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&connectTimeout=3000
     username: ${FIC_WIKI_DB_USERNAME:root}
+    # 口令只认环境变量：仓库与 jar 里不放任何凭据；启动前先设 FIC_WIKI_DB_PASSWORD
     password: ${FIC_WIKI_DB_PASSWORD:}
     hikari:
       # check / build 不读记忆库：池子不预热、启动不校验，库没开也能起
@@ -60,6 +57,8 @@ wiki:
     num-ctx: 8192
     temperature: 0.1
     num-predict: 2000
+    # 每块正文字数：太小浪费调用次数，太大撑爆 num_ctx 并拖慢单块
+    chunk-chars: 1800
     keep-alive: 20m
     timeout-seconds: 900
 

@@ -20,6 +20,5 @@ Thumbs.db
 # 日志
 *.log
 
-# 本机私有配置（数据库口令等）；模板见 config/local.yml.example
-config/local.yml
+# 内容库（含原文版权内容）
 /content
