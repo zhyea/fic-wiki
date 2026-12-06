@@ -1,6 +1,10 @@
 package org.chobit.ficwiki.command;
 
+import org.chobit.ficwiki.book.BookEnv;
+import org.chobit.ficwiki.book.BookException;
+import org.chobit.ficwiki.book.BookResolver;
 import org.chobit.ficwiki.cli.WikiExitCode;
+import org.chobit.ficwiki.config.WikiProperties;
 import org.chobit.ficwiki.content.ChapterLoader;
 import org.chobit.ficwiki.content.ContentException;
 import org.chobit.ficwiki.model.Chapter;
@@ -28,25 +32,40 @@ public class CheckCommand {
 
     private final ChapterLoader chapterLoader;
     private final EntityCatalogLoader catalogLoader;
+    private final BookResolver resolver;
+    private final WikiProperties props;
 
-    public CheckCommand(ChapterLoader chapterLoader, EntityCatalogLoader catalogLoader) {
+    public CheckCommand(ChapterLoader chapterLoader, EntityCatalogLoader catalogLoader,
+                        BookResolver resolver, WikiProperties props) {
         this.chapterLoader = chapterLoader;
         this.catalogLoader = catalogLoader;
+        this.resolver = resolver;
+        this.props = props;
     }
 
     public int run(ApplicationArguments args) {
+        BookEnv book;
+        try {
+            book = resolver.forArgs(args);
+        } catch (BookException e) {
+            System.out.println("[ERROR] " + e.getMessage());
+            return WikiExitCode.USAGE_ERROR;
+        }
+
         List<Chapter> chapters;
         try {
-            chapters = chapterLoader.loadAll();
+            chapters = chapterLoader.loadAll(book.paths());
         } catch (ContentException e) {
             System.out.println("[ERROR] " + e.getMessage());
             return WikiExitCode.VALIDATION_FAILED;
         }
 
-        List<Issue> issues = new ArrayList<>(ChapterValidator.validate(chapters));
+        List<Issue> issues = new ArrayList<>(ChapterValidator.validate(chapters, chaptersLabel(book)));
 
-        EntityCatalog catalog = catalogLoader.load();
-        issues.addAll(WikiValidator.validate(catalog, chapters));
+        EntityCatalog catalog = catalogLoader.load(book.paths());
+        issues.addAll(WikiValidator.validate(catalog, chapters, wikiLabel(book)));
+
+        System.out.printf("书籍: %s（%s）%n", book.title(), book.code());
 
         long errors = issues.stream().filter(i -> i.level() == Severity.ERROR).count();
         long warns = issues.stream().filter(i -> i.level() == Severity.WARN).count();
@@ -72,5 +91,22 @@ public class CheckCommand {
         System.out.printf("结果: %d ERROR, %d WARN%n", errors, warns);
 
         return errors > 0 ? WikiExitCode.VALIDATION_FAILED : WikiExitCode.OK;
+    }
+
+    /** 提示里的词条目录写法：{@code content/books/<code>/wiki}，别让人按老的 content/wiki 去找。 */
+    private String wikiLabel(BookEnv book) {
+        return label(book.paths().wiki());
+    }
+
+    private String chaptersLabel(BookEnv book) {
+        return label(book.paths().chapters());
+    }
+
+    private String label(java.nio.file.Path path) {
+        try {
+            return props.projectRoot().relativize(path).toString().replace('\\', '/');
+        } catch (IllegalArgumentException e) {
+            return path.toString().replace('\\', '/');
+        }
     }
 }

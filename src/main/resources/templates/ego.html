@@ -20,7 +20,7 @@
                       th:text="${ego.unresolved} + ' 条关系指向不存在的词条'"></span>
             </p>
         </div>
-        <a class="btn btn-ghost" th:href="@{'/graph/' + ${ego.centerId}}">重绘中心</a>
+        <a class="btn btn-ghost" th:href="@{'/graph/' + ${ego.centerId}(book=${book?.code()})}">重绘中心</a>
     </section>
 
     <section class="panel ego-panel">
@@ -47,7 +47,7 @@
             </div>
 
             <a class="ego-node" th:each="n : ${ego.nodes}"
-               th:href="@{'/graph/' + ${n.id}}"
+               th:href="@{'/graph/' + ${n.id}(book=${book?.code()})}"
                th:style="'left:' + ${n.left} + 'px;top:' + ${n.top} + 'px;--fc:' + ${n.factionColor}"
                th:title="${n.title} + ' · ' + ${n.kindLabel}">
                 <span class="ego-avatar" th:text="${n.initial}">王</span>

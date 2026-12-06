@@ -1,8 +1,7 @@
 package org.chobit.ficwiki.web;
 
 import jakarta.servlet.http.HttpServletRequest;
-import org.chobit.ficwiki.config.WikiProperties;
-import org.chobit.ficwiki.content.NovelMetaLoader;
+import org.chobit.ficwiki.book.BookEnv;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.io.FileSystemResource;
@@ -27,11 +26,14 @@ import java.util.Comparator;
 import java.util.stream.Stream;
 
 /**
- * 产物预览：把 {@code dist/} 挂到 {@code /preview/site/} 下。
+ * 产物预览：把当前书的 {@code dist/<code>/} 挂到 {@code /preview/site/} 下。
  *
  * <p>为什么不直接给 {@code file:///.../dist/index.html}：浏览器禁止从 http 页面跳转到 file:，
  * iframe 也会被拦，所以必须在 studio 同源下代理一层。这里手写读文件而不是注册
  * ResourceHandler，是为了目录能落回 index.html 并对越界路径显式拒绝。
+ *
+ * <p>注意：iframe 里的子资源请求不会再带 {@code ?book=}，靠的是切书时落的 Cookie ——
+ * 这也是 {@link CurrentBook} 要写 Cookie 的原因之一。
  */
 @Controller
 public class PreviewController {
@@ -42,23 +44,25 @@ public class PreviewController {
     private static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
             .withZone(ZoneId.systemDefault());
 
-    private final WikiProperties props;
-    private final NovelMetaLoader novelMetaLoader;
+    private final CurrentBook currentBook;
 
-    public PreviewController(WikiProperties props, NovelMetaLoader novelMetaLoader) {
-        this.props = props;
-        this.novelMetaLoader = novelMetaLoader;
+    public PreviewController(CurrentBook currentBook) {
+        this.currentBook = currentBook;
     }
 
     @GetMapping("/preview")
-    public String preview(Model model) {
-        Path dist = props.distPath();
+    public String preview(HttpServletRequest request, Model model) {
+        BookEnv book = currentBook.resolve(request);
+        if (book == null) {
+            return "redirect:/workbench";
+        }
+        Path dist = book.paths().dist();
         Path index = dist.resolve("index.html");
         boolean ready = Files.isRegularFile(index);
 
         model.addAttribute("active", "preview");
         model.addAttribute("pageTitle", "预览");
-        model.addAttribute("novelTitle", novelMetaLoader.load().title());
+        model.addAttribute("novelTitle", book.title());
         model.addAttribute("ready", ready);
         model.addAttribute("distPath", dist.toString());
 
@@ -82,7 +86,11 @@ public class PreviewController {
 
     @GetMapping({MOUNT, MOUNT + "/**"})
     public ResponseEntity<Resource> site(HttpServletRequest request) {
-        Path base = props.distPath().toAbsolutePath().normalize();
+        BookEnv book = currentBook.resolve(request);
+        if (book == null) {
+            return ResponseEntity.notFound().build();
+        }
+        Path base = book.paths().dist().toAbsolutePath().normalize();
         String rel = relativePath(request.getRequestURI());
 
         Path target = base.resolve(rel).normalize();

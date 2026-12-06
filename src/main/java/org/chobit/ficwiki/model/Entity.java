@@ -4,7 +4,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 词条。对应 content/wiki/{type}/{id}.md。
+ * 词条。对应 content/books/<code>/wiki/{type}/{id}.md。
  */
 public record Entity(
         String id,

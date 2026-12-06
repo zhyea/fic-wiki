@@ -9,29 +9,49 @@
 
     <section class="page-head">
         <div>
-            <h1>模型配置</h1>
-            <p class="sub">本机 Ollama。保存后写入 <code>config/studio.yml</code>，覆盖 application.yml 的默认值</p>
+            <h1>配置</h1>
+            <p class="sub">
+                模型是本机全局（<code>config/studio.yml</code>）
+                <span class="dot">·</span>
+                生成配置按书（<code>content/books/&lt;code&gt;/book.yml</code>）
+                <span class="dot">·</span>
+                保存即落盘，命令下次运行生效
+            </p>
         </div>
         <a class="btn btn-ghost" th:href="@{/settings}">重新检测</a>
     </section>
 
-    <div th:if="${saved}" class="alert alert-ok">已保存。刷新页面后配置依然生效。</div>
+    <div th:if="${saved == 'model'}" class="alert alert-ok">模型配置已保存。下一次 extract 会用新参数。</div>
+    <div th:if="${saved == 'book'}" class="alert alert-ok">
+        本书配置已保存。下一次 build 会用新配置（发布前缀 <code th:text="${bookBuild.baseUrl}">/</code>）。
+    </div>
+    <div th:if="${saved == 'created'}" class="alert alert-ok">已建好书，并切到这本书。下一步：导入正文。</div>
+    <div th:if="${createError != null}" class="alert alert-error">
+        <strong>建书失败：</strong><span th:text="${createError}">code 不合法</span>
+    </div>
 
-    <div th:if="${!#lists.isEmpty(errors)}" class="alert alert-error">
-        <strong>保存失败，配置未写入：</strong>
-        <ul>
-            <li th:each="e : ${errors}" th:text="${e}"></li>
-        </ul>
+    <div th:if="${bookMetaError != null}" class="alert alert-error">
+        <strong>book.yml 读不出来，当前用默认值：</strong><span th:text="${bookMetaError}">Unrecognized field</span>
+        <p class="help">改完下面这份表单保存一次，就会写回规范格式。</p>
+    </div>
+
+    <div th:if="${!#lists.isEmpty(modelErrors)}" class="alert alert-error">
+        <strong>模型配置保存失败，未写入：</strong>
+        <ul><li th:each="e : ${modelErrors}" th:text="${e}"></li></ul>
+    </div>
+    <div th:if="${!#lists.isEmpty(bookErrors)}" class="alert alert-error">
+        <strong>本书配置保存失败，未写入：</strong>
+        <ul><li th:each="e : ${bookErrors}" th:text="${e}"></li></ul>
     </div>
 
     <div class="cols">
         <section class="panel">
             <div class="panel-head">
-                <h2>推理参数</h2>
-                <span class="hint">对应 Ollama /api/chat 的 model 与 options</span>
+                <h2>模型 · 全局</h2>
+                <span class="hint">所有书共用；对应 Ollama /api/chat 的 model 与 options</span>
             </div>
 
-            <form th:action="@{/settings}" th:object="${settings}" method="post" class="form">
+            <form th:action="@{/settings/model}" th:object="${settings}" method="post" class="form">
                 <div class="field">
                     <label for="baseUrl">服务地址</label>
                     <input id="baseUrl" type="text" th:field="*{baseUrl}" placeholder="http://127.0.0.1:11434" spellcheck="false">
@@ -77,15 +97,22 @@
                     </div>
                 </div>
 
-                <div class="field">
-                    <label for="timeoutSeconds">超时（秒）</label>
-                    <input id="timeoutSeconds" type="number" th:field="*{timeoutSeconds}" min="10" max="7200" step="10">
-                    <p class="help">按「块字数 × 每字耗时」给，长块不要用 60s 硬截。</p>
+                <div class="field-row">
+                    <div class="field">
+                        <label for="chunkChars">分块字数</label>
+                        <input id="chunkChars" type="number" th:field="*{chunkChars}" min="400" max="8192" step="100">
+                        <p class="help">一章切成多大的块送模型。</p>
+                    </div>
+                    <div class="field">
+                        <label for="timeoutSeconds">超时（秒）</label>
+                        <input id="timeoutSeconds" type="number" th:field="*{timeoutSeconds}" min="10" max="7200" step="10">
+                        <p class="help">按「块字数 × 每字耗时」给，长块不要用 60s 硬截。</p>
+                    </div>
                 </div>
 
                 <div class="form-actions">
-                    <button type="submit" class="btn btn-primary">保存配置</button>
-                    <span class="muted small">写入 <code>config/studio.yml</code>，不重启即可生效于下次读取</span>
+                    <button type="submit" class="btn btn-primary">保存模型配置</button>
+                    <span class="muted small">写入 <code th:text="${configPath}">config/studio.yml</code></span>
                 </div>
             </form>
         </section>
@@ -104,8 +131,7 @@
                 </div>
 
                 <ul class="model-list" th:if="${!#lists.isEmpty(tags.models)}">
-                    <li th:each="m : ${tags.models}"
-                        th:classappend="${m.name == settings.model} ? 'on'">
+                    <li th:each="m : ${tags.models}" th:classappend="${m.name == settings.model} ? 'on'">
                         <span class="mono" th:text="${m.name}">qwen3.8:27b</span>
                         <em th:text="${m.sizeLabel}">17.0 GB</em>
                     </li>
@@ -118,20 +144,136 @@
             <section class="panel">
                 <div class="panel-head"><h2>配置来源</h2></div>
                 <dl class="kv">
-                    <dt>文件</dt>
+                    <dt>模型文件</dt>
                     <dd class="mono break" th:text="${configPath}">config/studio.yml</dd>
                     <dt>状态</dt>
                     <dd th:text="${configExists} ? '已存在（覆盖默认值）' : '未创建（当前用 application.yml 默认值）'">未创建</dd>
                     <dt>修改时间</dt>
                     <dd th:text="${configModified}">—</dd>
                 </dl>
-                <p class="muted small">
-                    AI 管线（P3 extract / merge）尚未实现，这份配置目前只落盘不消费；
-                    实现后 extract 从这里读模型参数。
-                </p>
             </section>
         </aside>
     </div>
+
+    <!-- ---------------------------------------------------------------- 本书 -->
+
+    <section class="panel" th:if="${book != null}">
+        <div class="panel-head">
+            <h2>生成配置 · <span th:text="${book.title}">本书</span></h2>
+            <span class="hint">只作用于 <code th:text="${book.code}">code</code></span>
+        </div>
+
+        <form th:action="@{/settings/book}" th:object="${bookForm}" method="post" class="form">
+            <input type="hidden" name="book" th:value="${book.code}">
+
+            <div class="field-row">
+                <div class="field">
+                    <label for="bookTitle">书名</label>
+                    <input id="bookTitle" type="text" th:field="*{title}">
+                    <p class="help">进页面标题与产物页眉。code 固定为 <code th:text="${book.code}">code</code>，改名不改目录。</p>
+                </div>
+                <div class="field">
+                    <label for="bookAuthor">作者</label>
+                    <input id="bookAuthor" type="text" th:field="*{author}">
+                </div>
+            </div>
+
+            <div class="field">
+                <label for="bookSummary">简介</label>
+                <textarea id="bookSummary" th:field="*{summary}" rows="2"></textarea>
+                <p class="help">目前只落 book.yml，产物首页还未消费；留着是为了以后加首页简介。</p>
+            </div>
+
+            <div class="field-row">
+                <div class="field">
+                    <label for="bookStatus">状态</label>
+                    <select id="bookStatus" th:field="*{status}">
+                        <option value="draft">draft · 在整理</option>
+                        <option value="wip">wip · 连载中</option>
+                        <option value="done">done · 已完结</option>
+                        <option value="archived">archived · 已归档</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="bookBaseUrl">发布前缀 base-url</label>
+                    <input id="bookBaseUrl" type="text" th:field="*{baseUrl}" placeholder="/" spellcheck="false">
+                    <p class="help">
+                        留空 = 相对路径（<code>file://</code> 直接能开）。
+                        写 <code>/repo/</code> = 绝对前缀，用于 GitHub Pages 子路径。
+                        当前生效值 <code th:text="${bookBuild.baseUrl}">/</code>。
+                    </p>
+                </div>
+            </div>
+
+            <div class="field-row">
+                <div class="field">
+                    <label for="bookPublishChapters">渲染正文</label>
+                    <select id="bookPublishChapters" th:field="*{publishChapters}">
+                        <option value="" th:text="'不写 · 用全局默认（当前 ' + ${bookBuild.publishChapters} + '）'">不写</option>
+                        <option value="true">渲染章节页</option>
+                        <option value="false">只发词条，不发正文</option>
+                    </select>
+                    <p class="help">正文默认不发布：词条可公开，原文的版权另说。</p>
+                </div>
+                <div class="field">
+                    <label for="bookStrict">严格模式</label>
+                    <select id="bookStrict" th:field="*{strict}">
+                        <option value="" th:text="'不写 · 用全局默认（当前 ' + ${bookBuild.strict} + '）'">不写</option>
+                        <option value="true">有 error 级问题就拒绝构建</option>
+                        <option value="false">只告警，照样出站</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="field">
+                <label for="bookMinChapters">最少章节数</label>
+                <input id="bookMinChapters" type="number" th:field="*{minChapters}" min="0" step="1"
+                       th:attr="placeholder=${bookBuild.minChapters}">
+                <p class="help">低于这个数就拒绝 build，防的是「只导入了一半就当成品发出去」。留空 = 全局默认（<span th:text="${bookBuild.minChapters}">1</span>）。</p>
+            </div>
+
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary">保存本书配置</button>
+                <span class="muted small">写入 <code class="break" th:text="${bookPath}">content/books/x/book.yml</code></span>
+                <span class="muted small" th:text="${bookExists} ? '（已存在，修改时间 ' + ${bookModified} + '）' : '（文件不存在，保存即创建）'">状态</span>
+            </div>
+        </form>
+    </section>
+
+    <section class="panel" th:if="${book == null}">
+        <div class="panel-head"><h2>生成配置</h2></div>
+        <div class="empty-panel">
+            <h2>还没有任何书</h2>
+            <p>先建一本（只想导入现成 txt 的话，<code>import --book=&lt;code&gt; --title=&lt;书名&gt; &lt;txt路径&gt;</code> 会自动建）。</p>
+        </div>
+    </section>
+
+    <section class="panel">
+        <div class="panel-head">
+            <h2>新建书</h2>
+            <span class="hint">code 即目录名，小写字母 / 数字 / 短横线</span>
+        </div>
+        <form th:action="@{/settings/books/create}" method="post" class="form">
+            <div class="field-row">
+                <div class="field">
+                    <label for="newCode">code</label>
+                    <input id="newCode" type="text" name="code" placeholder="yedaoji" spellcheck="false">
+                </div>
+                <div class="field">
+                    <label for="newTitle">书名</label>
+                    <input id="newTitle" type="text" name="title" placeholder="妖刀记">
+                </div>
+            </div>
+            <div class="field">
+                <label for="newAuthor">作者</label>
+                <input id="newAuthor" type="text" name="author">
+            </div>
+            <div class="form-actions">
+                <button type="submit" class="btn">建书并切过去</button>
+                <span class="muted small">建 <code>content/books/&lt;code&gt;/{book.yml,chapters,wiki,_ai,_review}</code></span>
+            </div>
+        </form>
+    </section>
 
 </main>
 </body>

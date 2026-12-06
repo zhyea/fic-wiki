@@ -1,7 +1,15 @@
 package org.chobit.ficwiki.web;
 
+import org.chobit.ficwiki.book.BookEnv;
+import org.chobit.ficwiki.book.BookMeta;
+import org.chobit.ficwiki.book.BookMetaLoader;
+import org.chobit.ficwiki.book.BookPaths;
+import org.chobit.ficwiki.book.BookRef;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+
+import java.nio.file.Path;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -65,10 +73,31 @@ class WorkbenchRedirectTest {
     @DisplayName("backUrl 按页面类型选对参数名")
     void buildsBackUrlPerPage() {
         assertEquals("/workbench/people?filter=active&q=%E9%BB%84",
-                WorkbenchController.backUrl("/workbench/people", "active", null, "黄"));
+                WorkbenchController.backUrl("/workbench/people", null, "active", null, "黄"));
         assertEquals("/workbench/chapters?volume=2&status=done",
-                WorkbenchController.backUrl("/workbench/chapters", "2", "done", null));
+                WorkbenchController.backUrl("/workbench/chapters", null, "2", "done", null));
         assertEquals("/workbench/relations?kind=%E5%90%8C%E9%97%A8&decision=active",
-                WorkbenchController.backUrl("/workbench/relations", "同门", "active", null));
+                WorkbenchController.backUrl("/workbench/relations", null, "同门", "active", null));
+    }
+
+    @Test
+    @DisplayName("回跳串带上书，且书排在筛选条件之前")
+    void backUrlCarriesBookFirst() {
+        BookEnv book = book("yedaoji");
+        assertEquals("/workbench/people?book=yedaoji&filter=active",
+                WorkbenchController.backUrl("/workbench/people", book, "active", null, null));
+        assertEquals("/workbench/chapters?book=yedaoji&volume=2&status=done&q=%E5%AF%84%E9%AD%82",
+                WorkbenchController.backUrl("/workbench/chapters", book, "2", "done", "寄魂"));
+    }
+
+    /** 只用到 code，其余字段给最省的合法值。 */
+    private static BookEnv book(String code) {
+        BookPaths paths = new BookPaths(code, Path.of("content/books", code),
+                Path.of("content/books", code, "chapters"), Path.of("content/books", code, "wiki"),
+                Path.of("content/books", code, "_ai"), Path.of("content/books", code, "_review"),
+                Path.of("dist", code));
+        BookRef ref = new BookRef(code, "妖刀记", "默默猴", "draft", 130);
+        BookMeta meta = new BookMeta(code, "妖刀记", "默默猴", "", "draft", "", List.of(), null);
+        return new BookEnv(ref, meta, paths, new BookMetaLoader.Build("/", false, true, 2), null);
     }
 }

@@ -1,7 +1,7 @@
 package org.chobit.ficwiki.wiki;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.chobit.ficwiki.config.WikiProperties;
+import org.chobit.ficwiki.book.BookPaths;
 import org.chobit.ficwiki.content.FrontMatterReader;
 import org.chobit.ficwiki.model.Entity;
 import org.slf4j.Logger;
@@ -20,7 +20,7 @@ import java.util.Map;
 import java.util.stream.Stream;
 
 /**
- * 读取 content/wiki/**&#47;*.md 词条。
+ * 读取 {@code content/books/<code>/wiki/**&#47;*.md} 词条。
  *
  * <p>studio 是只读浏览台：单条词条解析失败不影响其它词条，错误收集后在页面上列出，
  * 不在这里抛异常（否则一条脏数据就能让整站打不开）。
@@ -30,15 +30,10 @@ public class EntityCatalogLoader {
 
     private static final Logger log = LoggerFactory.getLogger(EntityCatalogLoader.class);
 
-    private final WikiProperties props;
     private final ObjectMapper mapper = new ObjectMapper();
 
-    public EntityCatalogLoader(WikiProperties props) {
-        this.props = props;
-    }
-
-    public EntityCatalog load() {
-        Path dir = props.wikiPath();
+    public EntityCatalog load(BookPaths paths) {
+        Path dir = paths.wiki();
         if (!Files.isDirectory(dir)) {
             return new EntityCatalog(List.of(), List.of(), Map.of());
         }
@@ -54,7 +49,7 @@ public class EntityCatalogLoader {
                     .toList();
 
             for (Path file : files) {
-                String label = props.contentPath().relativize(file).toString().replace('\\', '/');
+                String label = paths.content().relativize(file).toString().replace('\\', '/');
                 try {
                     entities.add(parse(file, label));
                 } catch (Exception e) {
@@ -63,7 +58,7 @@ public class EntityCatalogLoader {
                 }
             }
         } catch (IOException e) {
-            errors.add("扫描 content/wiki 失败: " + e.getMessage());
+            errors.add("扫描 " + dir + " 失败: " + e.getMessage());
         }
 
         Map<String, Entity> byId = new LinkedHashMap<>();

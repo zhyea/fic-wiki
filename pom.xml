@@ -40,10 +40,11 @@
             <artifactId>spring-boot-starter-thymeleaf</artifactId>
         </dependency>
 
-        <!-- 记忆库：只提供 JdbcTemplate/DAO 支持，DataSource 由 MemoryConfig 自己建（不走自动配置） -->
+        <!-- 记忆库：MySQL/MariaDB 走 MyBatis（mapper 接口 + 手写 SQL，不引 ORM） -->
         <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-jdbc</artifactId>
+            <groupId>org.mybatis.spring.boot</groupId>
+            <artifactId>mybatis-spring-boot-starter</artifactId>
+            <version>3.0.4</version>
         </dependency>
 
         <dependency>

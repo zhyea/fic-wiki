@@ -65,8 +65,12 @@ public class CommandDispatcher implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
-        String[] profiles = env.getActiveProfiles();
-        String mode = profiles.length > 0 ? profiles[0] : "check";
+        // studio 是 application.yml 里的 spring.profiles.default，不在 active 里 ——
+        // 只看 active 会把「默认启动工作台」误判成 check（踩过）。
+        String[] active = env.getActiveProfiles();
+        String[] defaults = env.getDefaultProfiles();
+        String mode = active.length > 0 ? active[0]
+                : (defaults.length > 0 ? defaults[0] : "check");
 
         log.info("模式: {}", mode);
 
@@ -79,7 +83,7 @@ public class CommandDispatcher implements ApplicationRunner {
             case "build" -> exitCode.set(buildCommand.run(args));
             case "studio" -> {
                 log.info("studio 模式：http://127.0.0.1:8420 （仅回环地址，不对外暴露）");
-                log.info("页面：/workbench 工作台 · / 总览 · /chapters 章节 · /volumes 卷结构 · /graph 关系图 · /settings 模型配置");
+                log.info("页面：/workbench 工作台 · / 总览 · /chapters 章节 · /volumes 卷结构 · /graph 关系图 · /settings 配置");
             }
             default -> {
                 log.error("未知模式 '{}'，支持: {}", mode, Arrays.toString(KNOWN_MODES));

@@ -7,7 +7,7 @@
     <a th:href="@{/workbench/chapters}" th:classappend="${tab == 'chapters'} ? 'on'">章节</a>
     <a th:href="@{/workbench/people}" th:classappend="${tab == 'people'} ? 'on'">人物</a>
     <a th:href="@{/workbench/relations}" th:classappend="${tab == 'relations'} ? 'on'">关系</a>
-    <a th:href="@{/settings}">模型配置</a>
+    <a th:href="@{/settings}" th:classappend="${tab == 'settings'} ? 'on'">配置</a>
 </nav>
 
 <!-- 记忆库不可用时的告警：页面仍能打开，但不显示任何判定，写操作会被拒绝 -->
@@ -17,7 +17,7 @@
     <span> —— </span>
     <span th:text="${error}">Connection refused</span>
     <span>。本页<b>不显示任何人工判定</b>，写操作会被拒绝；请检查数据库，或临时以
-        <code>--wiki.memory.mode=file</code> 启动读导出的 memory.yml。</span>
+        <code>--wiki.memory.mode=file</code> 启动读该书的 memory.yml。</span>
 </div>
 
 </body>

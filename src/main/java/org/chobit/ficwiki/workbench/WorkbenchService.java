@@ -1,6 +1,7 @@
 package org.chobit.ficwiki.workbench;
 
 import org.chobit.ficwiki.ai.LocalResultStore;
+import org.chobit.ficwiki.book.BookEnv;
 import org.chobit.ficwiki.content.ChapterLoader;
 import org.chobit.ficwiki.model.Chapter;
 import org.chobit.ficwiki.settings.ModelSettings;
@@ -29,16 +30,16 @@ public class WorkbenchService {
 
     private final ChapterLoader chapterLoader;
     private final LocalResultStore resultStore;
-    private final MemoryRepository memoryStore;
+    private final MemoryStoreFactory memoryStores;
     private final StudioSettingsStore settingsStore;
 
     public WorkbenchService(ChapterLoader chapterLoader,
                             LocalResultStore resultStore,
-                            MemoryRepository memoryStore,
+                            MemoryStoreFactory memoryStores,
                             StudioSettingsStore settingsStore) {
         this.chapterLoader = chapterLoader;
         this.resultStore = resultStore;
-        this.memoryStore = memoryStore;
+        this.memoryStores = memoryStores;
         this.settingsStore = settingsStore;
     }
 
@@ -95,11 +96,11 @@ public class WorkbenchService {
 
     // ---------------------------------------------------------------- 装配
 
-    public Snapshot snapshot() {
-        WorkbenchMemory memory = memoryStore.load();
-        List<Chapter> chapters = safeChapters();
+    public Snapshot snapshot(BookEnv book) {
+        WorkbenchMemory memory = memoryStores.forBook(book).load();
+        List<Chapter> chapters = safeChapters(book);
         Map<String, LocalResultStore.StoredExtraction> extractions = new LinkedHashMap<>();
-        for (LocalResultStore.StoredExtraction e : resultStore.loadAll()) {
+        for (LocalResultStore.StoredExtraction e : resultStore.loadAll(book.paths())) {
             extractions.put(e.chapterId(), e);
         }
 
@@ -358,9 +359,9 @@ public class WorkbenchService {
                 settingsStore.file().toString(), settingsStore.exists());
     }
 
-    private List<Chapter> safeChapters() {
+    private List<Chapter> safeChapters(BookEnv book) {
         try {
-            return chapterLoader.loadAll();
+            return chapterLoader.loadAll(book.paths());
         } catch (RuntimeException e) {
             return List.of();
         }

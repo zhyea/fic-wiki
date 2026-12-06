@@ -3,7 +3,7 @@ package org.chobit.ficwiki.model;
 import java.util.List;
 
 /**
- * 章节。对应 content/chapters/{id}.md。
+ * 章节。对应 content/books/<code>/chapters/{id}.md。
  * 《妖刀记》的章节单位是「折」：label 保留原始折号（如「第百二十折」），
  * title 为折名。原文折号存在跳号，故 order 一律用出现顺序，不可用折号推导。
  */

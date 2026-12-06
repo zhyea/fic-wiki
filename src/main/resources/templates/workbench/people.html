@@ -29,6 +29,7 @@
 
     <section class="panel">
         <form th:action="@{/workbench/people}" method="get" class="field-row">
+            <input type="hidden" name="book" th:value="${book?.code()}">
             <div class="field">
                 <label for="q">搜索人名 / 出处</label>
                 <input id="q" type="search" name="q" th:value="${q}" placeholder="黄缨" spellcheck="false">
@@ -79,6 +80,7 @@
                 <td class="muted small" th:text="${#strings.listJoin(p.chapters, ' · ')}">c0001</td>
                 <td>
                     <form th:action="@{/workbench/people/decide}" method="post" class="inline-form">
+                        <input type="hidden" name="book" th:value="${book?.code()}">
                         <input type="hidden" name="name" th:value="${p.name}">
                         <input type="hidden" name="back" th:value="${back}">
                         <button type="submit" name="decision" value="keep"

@@ -34,12 +34,12 @@
         <ol class="steps">
             <li>
                 <strong>词条目录</strong>
-                <span><code>content/wiki/characters/{id}.md</code> 等五类目录，front matter 带
+                <span><code th:text="${wikiPath} + '/characters/{id}.md'">content/books/x/wiki/characters/{id}.md</code> 等五类目录，front matter 带
                     <code>id / type / title / faction / relations</code>。</span>
             </li>
             <li>
                 <strong>关系词表</strong>
-                <span><code>content/wiki/_types.yml</code> 定义 relationKinds（血亲 / 师徒 / 同门 / 盟友 / 主仆 / 恋慕 / 敌对 / 宿敌）。</span>
+                <span><code th:text="${wikiPath} + '/_types.yml'">_types.yml</code> 定义 relationKinds（血亲 / 师徒 / 同门 / 盟友 / 主仆 / 恋慕 / 敌对 / 宿敌）。</span>
             </li>
             <li>
                 <strong>出处硬门禁</strong>
@@ -61,7 +61,7 @@
             <span class="hint">按出入度排序</span>
         </div>
         <div class="entity-grid">
-            <a class="entity-card" th:each="e : ${entities}" th:href="@{'/graph/' + ${e.id}}">
+            <a class="entity-card" th:each="e : ${entities}" th:href="@{'/graph/' + ${e.id}(book=${book?.code()})}">
                 <span class="avatar" th:style="'background:' + ${e.factionColor}" th:text="${e.initial}">林</span>
                 <span class="entity-meta">
                     <strong th:text="${e.title}">林某</strong>

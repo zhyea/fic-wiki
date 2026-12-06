@@ -7,9 +7,9 @@ import java.util.function.Consumer;
 /**
  * 工作台记忆的存储契约：人工判定与审稿进度，存在哪由配置决定。
  *
- * <p>两种实现：{@link JdbcMemoryStore}（默认，判定入库）与 {@link FileMemoryStore}
- * （{@code content/_review/memory.yml}，兼容旧行为 / CI 离线用）。调用方只认这个接口，
- * 换存储不动业务代码。
+ * <p>两种实现：{@link MybatisMemoryStore}（默认，判定入库，按 {@code book_code} 隔离）与
+ * {@link FileMemoryStore}（{@code content/books/<code>/_review/memory.yml}，兼容旧行为 / CI 离线用）。
+ * 调用方只认这个接口，换存储不动业务代码。
  *
  * <p>约定三条：
  * <ul>

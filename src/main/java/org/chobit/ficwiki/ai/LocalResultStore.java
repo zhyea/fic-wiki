@@ -2,7 +2,7 @@ package org.chobit.ficwiki.ai;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.chobit.ficwiki.config.WikiProperties;
+import org.chobit.ficwiki.book.BookPaths;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -17,7 +17,7 @@ import java.util.Map;
 import java.util.stream.Stream;
 
 /**
- * content/_ai/local/{chapterId}.json 的读写。
+ * {@code content/books/<code>/_ai/local/{chapterId}.json} 的读写。
  *
  * <p>每章抽取结果独立落盘，重跑时按「文件存在 + 模型一致」跳过 —— 本地推理 8–12 小时，
  * 中途中断是常态，断点续跑不是优化项而是必需项。
@@ -25,23 +25,18 @@ import java.util.stream.Stream;
 @Component
 public class LocalResultStore {
 
-    private final WikiProperties props;
     private final ObjectMapper mapper = new ObjectMapper();
 
-    public LocalResultStore(WikiProperties props) {
-        this.props = props;
+    public Path localDir(BookPaths paths) {
+        return paths.ai().resolve("local");
     }
 
-    public Path localDir() {
-        return props.aiPath().resolve("local");
+    public Path fileOf(BookPaths paths, String chapterId) {
+        return localDir(paths).resolve(chapterId + ".json");
     }
 
-    public Path fileOf(String chapterId) {
-        return localDir().resolve(chapterId + ".json");
-    }
-
-    public boolean isDone(String chapterId, String model) {
-        Path p = fileOf(chapterId);
+    public boolean isDone(BookPaths paths, String chapterId, String model) {
+        Path p = fileOf(paths, chapterId);
         if (!Files.isRegularFile(p)) {
             return false;
         }
@@ -54,8 +49,8 @@ public class LocalResultStore {
         }
     }
 
-    public void save(EntityExtractor.Extraction extraction, String modelDigest) throws IOException {
-        Files.createDirectories(localDir());
+    public void save(BookPaths paths, EntityExtractor.Extraction extraction, String modelDigest) throws IOException {
+        Files.createDirectories(localDir(paths));
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("chapterId", extraction.chapterId());
         payload.put("model", extraction.model());
@@ -66,7 +61,7 @@ public class LocalResultStore {
         payload.put("characters", extraction.characters());
         payload.put("relations", extraction.relations());
         payload.put("blocks", extraction.blocks());
-        mapper.writerWithDefaultPrettyPrinter().writeValue(fileOf(extraction.chapterId()).toFile(), payload);
+        mapper.writerWithDefaultPrettyPrinter().writeValue(fileOf(paths, extraction.chapterId()).toFile(), payload);
     }
 
     public record StoredCharacter(String name, List<String> aliases, String quote) {
@@ -85,8 +80,8 @@ public class LocalResultStore {
     ) {
     }
 
-    public List<StoredExtraction> loadAll() {
-        Path dir = localDir();
+    public List<StoredExtraction> loadAll(BookPaths paths) {
+        Path dir = localDir(paths);
         if (!Files.isDirectory(dir)) {
             return List.of();
         }

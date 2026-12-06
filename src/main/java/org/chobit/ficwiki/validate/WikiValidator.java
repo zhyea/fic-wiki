@@ -30,11 +30,25 @@ public final class WikiValidator {
     private WikiValidator() {
     }
 
+    /** 默认前缀：单书时代留下的叫法，调用方不传就用它（测试与老调用点不动）。 */
+    public static final String DEFAULT_WIKI = "content/wiki";
+
     public static List<Issue> validate(EntityCatalog catalog, List<Chapter> chapters) {
+        return validate(catalog, chapters, DEFAULT_WIKI);
+    }
+
+    /**
+     * @param wikiPrefix 词条目录在提示里的写法（如 {@code content/books/yedaoji/wiki}）。
+     *                   多书之后目录不再是固定的 content/wiki，硬编码会把问题指到错的路径上。
+     */
+    public static List<Issue> validate(EntityCatalog catalog, List<Chapter> chapters, String wikiPrefix) {
+        String prefix = wikiPrefix == null || wikiPrefix.isBlank()
+                ? DEFAULT_WIKI
+                : wikiPrefix.strip().replace('\\', '/');
         List<Issue> issues = new ArrayList<>();
 
         for (String err : catalog.errors()) {
-            issues.add(Issue.error("EN000", "content/wiki", 0, "词条解析失败: " + err));
+            issues.add(Issue.error("EN000", prefix, 0, "词条解析失败: " + err));
         }
 
         Set<String> chapterIds = new HashSet<>();
@@ -49,13 +63,13 @@ public final class WikiValidator {
         for (Entity e : catalog.entities()) {
             String id = e.id() == null ? "" : e.id().strip();
             if (id.isEmpty()) {
-                issues.add(Issue.error("EN001", fileOf(e), 0, "id 为空"));
+                issues.add(Issue.error("EN001", fileOf(e, prefix), 0, "id 为空"));
             } else if (!seen.add(id)) {
                 duplicated.add(id);
             }
         }
         for (String id : duplicated) {
-            issues.add(Issue.error("EN002", fileOf(byId.get(id)), 0, "id 重复: " + id));
+            issues.add(Issue.error("EN002", fileOf(byId.get(id), prefix), 0, "id 重复: " + id));
         }
 
         // 别名归属：同一别名挂到多个词条，搜索与双链会随机落到其中一个
@@ -70,7 +84,7 @@ public final class WikiValidator {
         }
         aliasOwners.forEach((alias, owners) -> {
             if (owners.size() > 1) {
-                issues.add(Issue.warn("EN030", fileOf(byId.get(owners.get(0))), 0,
+                issues.add(Issue.warn("EN030", fileOf(byId.get(owners.get(0)), prefix), 0,
                         "别名「" + alias + "」被多个词条占用: " + String.join("、", owners)));
             }
         });
@@ -79,7 +93,7 @@ public final class WikiValidator {
         int quotedRelations = 0;
 
         for (Entity e : catalog.entities()) {
-            String file = fileOf(e);
+            String file = fileOf(e, prefix);
             if (e.title() == null || e.title().isBlank()) {
                 issues.add(Issue.error("EN003", file, 0, "title 为空"));
             }
@@ -143,11 +157,11 @@ public final class WikiValidator {
         }
 
         if (drafts > 0) {
-            issues.add(Issue.info("EN040", "content/wiki", 0,
+            issues.add(Issue.info("EN040", prefix, 0,
                     drafts + " 个词条仍是 draft，确认无误后改 status: published 才会进产物站"));
         }
         if (quotedRelations > 0) {
-            issues.add(Issue.info("EN041", "content/wiki", 0,
+            issues.add(Issue.info("EN041", prefix, 0,
                     quotedRelations + " 条关系带原文引用（可点回章节核对）"));
         }
         return issues;
@@ -168,12 +182,12 @@ public final class WikiValidator {
         return out;
     }
 
-    private static String fileOf(Entity e) {
+    private static String fileOf(Entity e, String prefix) {
         if (e == null) {
-            return "content/wiki";
+            return prefix;
         }
         String type = e.type() == null ? "unknown" : e.type().dirName();
         String id = e.id() == null ? "<无id>" : e.id();
-        return "content/wiki/" + type + "/" + id + ".md";
+        return prefix + "/" + type + "/" + id + ".md";
     }
 }

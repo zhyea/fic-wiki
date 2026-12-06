@@ -10,12 +10,32 @@
 
 <header th:fragment="topbar(active)" class="topbar">
     <a class="brand" th:href="@{/}">
-        <span class="brand-mark" th:text="${#strings.substring(studioTitle,0,1)}">妖</span>
+        <span class="brand-mark" th:text="${book == null} ? '书' : ${#strings.substring(studioTitle,0,1)}">妖</span>
         <span class="brand-text">
             <strong th:text="${studioTitle}">妖刀记</strong>
             <em>内容工坊 · studio</em>
         </span>
     </a>
+
+    <!--
+      切书器：GET 到 /book，由它 302 回当前页并带上 ?book=，Cookie 随之落定。
+      onchange 只是省一次点击；没有 JS 时下面的 noscript 按钮照样能切。
+    -->
+    <form class="book-switch" method="get" th:action="@{/book}" th:if="${!#lists.isEmpty(books)}">
+        <input type="hidden" name="back" th:value="${currentPath}">
+        <select name="book" onchange="this.form.submit()" aria-label="切换书籍" title="切换书籍">
+            <option th:each="b : ${books}" th:value="${b.code}"
+                    th:selected="${book != null and b.code == book.code}"
+                    th:text="${b.title} + ' · ' + ${b.code}">妖刀记 · yedaoji</option>
+        </select>
+        <noscript><button type="submit" class="btn btn-sm">切换</button></noscript>
+    </form>
+    <span class="book-switch muted" th:if="${#lists.isEmpty(books)}">还没有书</span>
+
+    <span class="badge-warn" th:if="${bookNotice != null}" th:text="${bookNotice}">没有这本书</span>
+    <span class="badge-warn" th:if="${bookMetaError != null}"
+          th:title="${bookMetaError}" th:text="'book.yml 异常'">book.yml 异常</span>
+
     <nav class="tabs">
         <a th:href="@{/workbench}" th:classappend="${active == 'workbench'} ? 'on'">工作台</a>
         <a th:href="@{/}" th:classappend="${active == 'dashboard'} ? 'on'">总览</a>
@@ -23,7 +43,7 @@
         <a th:href="@{/volumes}" th:classappend="${active == 'volumes'} ? 'on'">卷结构</a>
         <a th:href="@{/graph}" th:classappend="${active == 'graph'} ? 'on'">关系图</a>
         <a th:href="@{/preview}" th:classappend="${active == 'preview'} ? 'on'">预览</a>
-        <a th:href="@{/settings}" th:classappend="${active == 'settings'} ? 'on'">模型配置</a>
+        <a th:href="@{/settings}" th:classappend="${active == 'settings'} ? 'on'">配置</a>
     </nav>
     <span class="badge-local">127.0.0.1</span>
 </header>

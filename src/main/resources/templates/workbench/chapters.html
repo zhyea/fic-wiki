@@ -29,6 +29,7 @@
 
     <section class="panel">
         <form th:action="@{/workbench/chapters}" method="get" class="field-row">
+            <input type="hidden" name="book" th:value="${book?.code()}">
             <div class="field">
                 <label for="q">搜索折名 / id</label>
                 <input id="q" type="search" name="q" th:value="${q}" placeholder="寄魂妖刀 / c0001" spellcheck="false">
@@ -78,7 +79,7 @@
                 <td class="num muted" th:text="${c.order}">1</td>
                 <td class="muted" th:text="${c.label}">第一折</td>
                 <td>
-                    <a th:href="@{'/chapters/' + ${c.id}}" th:text="${c.title}">折名</a>
+                    <a th:href="@{'/chapters/' + ${c.id}(book=${book?.code()})}" th:text="${c.title}">折名</a>
                 </td>
                 <td class="num" th:text="${c.words}">14195</td>
                 <td class="num" th:text="${c.extracted} ? ${c.characters} : '—'">26</td>
@@ -86,6 +87,7 @@
                 <td class="num muted" th:text="${c.extracted} ? ${c.rejected} : '—'">14</td>
                 <td>
                     <form th:action="@{/workbench/chapters/review}" method="post" class="inline-form">
+                        <input type="hidden" name="book" th:value="${book?.code()}">
                         <input type="hidden" name="id" th:value="${c.id}">
                         <input type="hidden" name="back" th:value="${back}">
                         <input type="hidden" name="reviewed" th:value="${!c.reviewed}">

@@ -1,16 +1,30 @@
 package org.chobit.ficwiki.workbench;
 
-import org.chobit.ficwiki.config.WikiProperties;
+import org.chobit.ficwiki.workbench.db.MemoryChapterMapper;
+import org.chobit.ficwiki.workbench.db.MemoryMetaMapper;
+import org.chobit.ficwiki.workbench.db.MemoryPersonMapper;
+import org.chobit.ficwiki.workbench.db.MemoryRelationMapper;
+import org.apache.ibatis.session.SqlSessionFactory;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mybatis.spring.SqlSessionFactoryBean;
+import org.mybatis.spring.SqlSessionTemplate;
 import org.springframework.boot.env.YamlPropertySourceLoader;
 import org.springframework.core.env.PropertySource;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.FileSystemResource;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.jdbc.datasource.init.ScriptUtils;
+import org.springframework.transaction.support.TransactionTemplate;
+import com.zaxxer.hikari.HikariConfig;
+import com.zaxxer.hikari.HikariDataSource;
 
 import java.io.IOException;
+import java.sql.Connection;
+import java.sql.SQLException;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -23,31 +37,38 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * 入库后的记忆：连线到真的 MySQL/MariaDB 上验，不用 H2 顶替。
  *
- * <p>为什么不用内存库：这里要验的恰恰是"建库 → 建表 → upsert → 差异写"这套真实方言行为，
+ * <p>为什么不用内存库：这里要验的恰恰是「建表 → upsert → 差异写 → 按 book_code 隔离」这套真实方言行为，
  * H2 的兼容模式会把 SQL 差异掩盖掉，测出来的绿色一文不值。
+ *
+ * <p>建表直接执行 {@code db/schema.sql} —— 与生产同一份脚本。脚本一旦和 mapper 的列对不上，
+ * 这个测试会先红，而不是等到运行时。
  *
  * <p>口令从三个地方取，都取不到就跳过（skipped，不是 pass）：
  * {@code -Dficwiki.test.db.password=...} → 环境变量 {@code FIC_WIKI_DB_PASSWORD} →
  * {@code config/local.yml}。库名固定 {@code fic_wiki_test}，不碰正式库。
  */
-class JdbcMemoryStoreTest {
+class MybatisMemoryStoreTest {
 
     private static final String DB = "fic_wiki_test";
 
-    private static final String JDBC_URL = "jdbc:mysql://127.0.0.1:3306/" + DB
-            + "?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&connectTimeout=2000";
+    private static final String BOOK = "test-book";
 
-    private static JdbcMemoryStore store;
+    private static final String JDBC_URL = "jdbc:mysql://127.0.0.1:3306/" + DB
+            + "?createDatabaseIfNotExist=true&useUnicode=true&characterEncoding=utf8"
+            + "&serverTimezone=Asia/Shanghai&connectTimeout=2000";
+
+    private static HikariDataSource dataSource;
+    private static SqlSessionTemplate sqlSession;
+    private static TransactionTemplate tx;
+    private static MybatisMemoryStore store;
 
     @BeforeEach
-    void requireDatabase() {
+    void requireDatabase() throws Exception {
         String password = password();
         Assumptions.assumeTrue(password != null,
                 "跳过：未提供测试库口令（-Dficwiki.test.db.password / FIC_WIKI_DB_PASSWORD / config/local.yml）");
         if (store == null) {
-            WikiProperties.Memory cfg = new WikiProperties.Memory(
-                    "db", JDBC_URL, username(), password, false);
-            store = new JdbcMemoryStore(cfg, WorkbenchMemory::new);
+            buildInfrastructure(password);
         }
         // 判可用要放在 if 外面：每个测试方法都要过一遍，否则库中途挂了会变成 ERROR 而不是 skipped
         Assumptions.assumeTrue(store.available(),
@@ -58,8 +79,16 @@ class JdbcMemoryStoreTest {
     @AfterAll
     static void cleanUp() {
         // 库不可用时别在收尾再抛一次：那时测试已经 skipped，报错只会误导
-        if (store != null && store.available()) {
-            clear();
+        try {
+            if (store != null && store.available()) {
+                clear();
+            }
+        } finally {
+            if (dataSource != null) {
+                dataSource.close();
+                dataSource = null;
+                store = null;
+            }
         }
     }
 
@@ -130,18 +159,37 @@ class JdbcMemoryStoreTest {
     }
 
     @Test
+    @DisplayName("两本书的判定互不可见（book_code 隔离）")
+    void booksAreIsolated() throws IOException {
+        MybatisMemoryStore other = new MybatisMemoryStore("another-book", sqlSession, tx,
+                false, WorkbenchMemory::new, "测试库 fic_wiki_test");
+        try {
+            store.update(m -> m.decidePerson("采蓝", WorkbenchMemory.KEEP, "", ""));
+            other.update(m -> m.decidePerson("采蓝", WorkbenchMemory.DROP, "", "同名不同书"));
+
+            assertEquals(WorkbenchMemory.KEEP, store.load().person("采蓝").decision(),
+                    "另一本书的 drop 不该串过来");
+            assertEquals(WorkbenchMemory.DROP, other.load().person("采蓝").decision());
+
+            other.save(new WorkbenchMemory());
+            assertEquals(1, store.counts().people(), "清空另一本书不该影响这本书");
+        } finally {
+            other.save(new WorkbenchMemory());
+        }
+    }
+
+    @Test
     @DisplayName("库表为空时把文件里的判定自动迁一次")
-    void autoImportWhenEmpty() {
+    void autoImportWhenEmpty() throws IOException {
         WorkbenchMemory fromFile = new WorkbenchMemory();
         fromFile.decidePerson("黄缨", WorkbenchMemory.KEEP, "", "");
         fromFile.decidePerson("他凤目", WorkbenchMemory.DROP, "", "称谓");
         fromFile.decideRelation("黄缨|采蓝|同门", WorkbenchMemory.CONFIRM, "");
         fromFile.reviewChapter("c0001", true, "");
 
-        WikiProperties.Memory cfg = new WikiProperties.Memory(
-                "db", JDBC_URL, username(), password(), true);
-        JdbcMemoryStore importing = new JdbcMemoryStore(cfg, () -> fromFile);
-        assertTrue(importing.available(), "建库建表应当成功: " + importing.healthMessage());
+        MybatisMemoryStore importing = new MybatisMemoryStore(BOOK, sqlSession, tx,
+                true, () -> fromFile, "测试库 fic_wiki_test");
+        assertTrue(importing.available(), "建表与探测应当成功: " + importing.healthMessage());
 
         assertEquals(2, importing.counts().people());
         assertEquals(1, importing.counts().relations());
@@ -150,11 +198,12 @@ class JdbcMemoryStoreTest {
         assertNotNull(importing.meta("imported_at"));
 
         // 第二次启动库已有数据，不会拿文件再覆盖一遍
-        JdbcMemoryStore again = new JdbcMemoryStore(cfg, () -> {
-            WorkbenchMemory other = new WorkbenchMemory();
-            other.decidePerson("别的人", WorkbenchMemory.KEEP, "", "");
-            return other;
-        });
+        MybatisMemoryStore again = new MybatisMemoryStore(BOOK, sqlSession, tx,
+                true, () -> {
+                    WorkbenchMemory other = new WorkbenchMemory();
+                    other.decidePerson("别的人", WorkbenchMemory.KEEP, "", "");
+                    return other;
+                }, "测试库 fic_wiki_test");
         assertTrue(again.available());
         assertNull(again.load().person("别的人"), "库非空时不该再自动迁移");
         assertEquals(2, again.counts().people());
@@ -163,21 +212,72 @@ class JdbcMemoryStoreTest {
     @Test
     @DisplayName("连不上库时：读给空记忆但不假装可用，写直接失败")
     void unavailableIsLoud() {
-        WikiProperties.Memory dead = new WikiProperties.Memory(
-                "db", "jdbc:mysql://127.0.0.1:1/never?connectTimeout=500",
-                "root", "irrelevant", false);
-        JdbcMemoryStore broken = new JdbcMemoryStore(dead, WorkbenchMemory::new);
+        HikariConfig dead = new HikariConfig();
+        dead.setJdbcUrl("jdbc:mysql://127.0.0.1:1/never?connectTimeout=500");
+        dead.setUsername("root");
+        dead.setPassword("irrelevant");
+        dead.setInitializationFailTimeout(-1);   // 建池不预先连，交给首次查询报错
+        // 不设 connection-timeout 就是 Hikari 默认的 30s：这里 5 次取连接会白等 150s。
+        // 生产 application.yml 里是 3000，这里取更短的值只为把测试跑快。
+        dead.setConnectionTimeout(500);
+        dead.setValidationTimeout(300);
+        dead.setMaximumPoolSize(1);
+        try (HikariDataSource deadDs = new HikariDataSource(dead)) {
+            SqlSessionFactory factory;
+            try {
+                SqlSessionFactoryBean bean = new SqlSessionFactoryBean();
+                bean.setDataSource(deadDs);
+                factory = bean.getObject();
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+            registerMappers(factory);
+            MybatisMemoryStore broken = new MybatisMemoryStore(BOOK,
+                    new SqlSessionTemplate(factory),
+                    new TransactionTemplate(new DataSourceTransactionManager(deadDs)),
+                    false, WorkbenchMemory::new, "死库");
 
-        assertFalse(broken.available());
-        assertNotNull(broken.healthMessage());
-        assertTrue(broken.load().getPeople().isEmpty());
-        assertFalse(broken.exists());
-        assertThrows(IOException.class,
-                () -> broken.update(m -> m.decidePerson("采蓝", WorkbenchMemory.KEEP, "", "")),
-                "写不进去必须报错，不能静默丢判定");
+            assertFalse(broken.available());
+            assertNotNull(broken.healthMessage());
+            assertTrue(broken.load().getPeople().isEmpty());
+            assertFalse(broken.exists());
+            assertThrows(IOException.class,
+                    () -> broken.update(m -> m.decidePerson("采蓝", WorkbenchMemory.KEEP, "", "")),
+                    "写不进去必须报错，不能静默丢判定");
+        }
     }
 
     // ---------------------------------------------------------------- 工具
+
+    private static void buildInfrastructure(String password) throws Exception {
+        HikariConfig cfg = new HikariConfig();
+        cfg.setJdbcUrl(JDBC_URL);
+        cfg.setUsername(username());
+        cfg.setPassword(password);
+        cfg.setMaximumPoolSize(2);
+        dataSource = new HikariDataSource(cfg);
+
+        try (Connection conn = dataSource.getConnection()) {
+            ScriptUtils.executeSqlScript(conn, new ClassPathResource("db/schema.sql"));
+        }
+        SqlSessionFactoryBean bean = new SqlSessionFactoryBean();
+        bean.setDataSource(dataSource);
+        SqlSessionFactory factory = bean.getObject();
+        registerMappers(factory);
+
+        sqlSession = new SqlSessionTemplate(factory);
+        tx = new TransactionTemplate(new DataSourceTransactionManager(dataSource));
+        store = new MybatisMemoryStore(BOOK, sqlSession, tx, false, WorkbenchMemory::new,
+                "测试库 " + DB);
+    }
+
+    /** 注解式 mapper 只要登记进 Configuration 就能用，不需要 XML。 */
+    private static void registerMappers(SqlSessionFactory factory) {
+        factory.getConfiguration().addMapper(MemoryPersonMapper.class);
+        factory.getConfiguration().addMapper(MemoryRelationMapper.class);
+        factory.getConfiguration().addMapper(MemoryChapterMapper.class);
+        factory.getConfiguration().addMapper(MemoryMetaMapper.class);
+    }
 
     private static void clear() {
         if (store == null) {
@@ -216,12 +316,12 @@ class JdbcMemoryStoreTest {
         try {
             List<PropertySource<?>> sources = new YamlPropertySourceLoader().load("local", resource);
             for (PropertySource<?> source : sources) {
-                Object value = source.getProperty("wiki.memory.password");
+                Object value = source.getProperty("spring.datasource.password");
                 if (value != null && !value.toString().isBlank()) {
                     return value.toString();
                 }
             }
-        } catch (IOException e) {
+        } catch (IOException | RuntimeException e) {
             return null;
         }
         return null;

@@ -1,12 +1,15 @@
 package org.chobit.ficwiki.command;
 
 import org.chobit.ficwiki.ai.LocalResultStore;
+import org.chobit.ficwiki.book.BookEnv;
+import org.chobit.ficwiki.book.BookException;
+import org.chobit.ficwiki.book.BookResolver;
 import org.chobit.ficwiki.cli.WikiExitCode;
-import org.chobit.ficwiki.config.WikiProperties;
 import org.chobit.ficwiki.content.ChapterLoader;
 import org.chobit.ficwiki.model.Chapter;
 import org.chobit.ficwiki.wiki.EntryDraftBuilder;
 import org.chobit.ficwiki.workbench.MemoryRepository;
+import org.chobit.ficwiki.workbench.MemoryStoreFactory;
 import org.chobit.ficwiki.workbench.WorkbenchMemory;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.stereotype.Component;
@@ -23,11 +26,11 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * merge：抽取结果 + 人工判定 → content/wiki/characters/*.md 词条。
+ * merge：抽取结果 + 人工判定 → content/books/<code>/wiki/characters/*.md 词条。
  *
  * <pre>
  * --min-chapters=2   出现章数门槛；人工标了 keep 的可以越线
- * --force            覆盖已存在的词条（覆盖前备份到 content/_review/merge-backup/）
+ * --force            覆盖已存在的词条（覆盖前备份到 <code>/_review/merge-backup/）
  * --dry-run          只报告、不写盘
  * </pre>
  *
@@ -40,29 +43,37 @@ import java.util.Map;
 @Component
 public class MergeCommand {
 
-    private final WikiProperties props;
     private final ChapterLoader chapterLoader;
     private final LocalResultStore resultStore;
-    private final MemoryRepository memoryStore;
+    private final BookResolver resolver;
+    private final MemoryStoreFactory memoryStores;
 
-    public MergeCommand(WikiProperties props,
-                        ChapterLoader chapterLoader,
+    public MergeCommand(ChapterLoader chapterLoader,
                         LocalResultStore resultStore,
-                        MemoryRepository memoryStore) {
-        this.props = props;
+                        BookResolver resolver,
+                        MemoryStoreFactory memoryStores) {
         this.chapterLoader = chapterLoader;
         this.resultStore = resultStore;
-        this.memoryStore = memoryStore;
+        this.resolver = resolver;
+        this.memoryStores = memoryStores;
     }
 
     public int run(ApplicationArguments args) {
-        int minChapters = intOption(args, "min-chapters", 2);
+        BookEnv book;
+        try {
+            book = resolver.forArgs(args);
+        } catch (BookException e) {
+            System.out.println("[ERROR] " + e.getMessage());
+            return WikiExitCode.USAGE_ERROR;
+        }
+        // 门槛的默认值跟着书走（book.yml 的 build.min-chapters），命令行可临时覆盖
+        int minChapters = intOption(args, "min-chapters", book.build().minChapters());
         boolean force = args.containsOption("force");
         boolean dryRun = args.containsOption("dry-run");
 
         List<Chapter> chapters;
         try {
-            chapters = chapterLoader.loadAll();
+            chapters = chapterLoader.loadAll(book.paths());
         } catch (RuntimeException e) {
             System.out.println("[ERROR] 读取章节失败: " + e.getMessage());
             return WikiExitCode.VALIDATION_FAILED;
@@ -72,28 +83,31 @@ public class MergeCommand {
             return WikiExitCode.USAGE_ERROR;
         }
 
-        List<LocalResultStore.StoredExtraction> extractions = resultStore.loadAll();
+        List<LocalResultStore.StoredExtraction> extractions = resultStore.loadAll(book.paths());
         if (extractions.isEmpty()) {
             System.out.println("[ERROR] 没有抽取结果，先跑 extract");
             return WikiExitCode.USAGE_ERROR;
         }
 
+        MemoryRepository memoryStore = memoryStores.forBook(book);
+
         // 记忆库不可用就停下：load() 会退化成空记忆，人工的 drop / reject 会被静默忽略，
-        // 合并出来的词条就是错的。宁可失败，也不产出"看着成功但判定丢了"的内容。
+        // 合并出来的词条就是错的。宁可失败，也不产出「看着成功但判定丢了」的内容。
         if (!memoryStore.available()) {
             System.out.println("[ERROR] 记忆存储不可用: " + memoryStore.describe()
                     + " → " + memoryStore.healthMessage());
-            System.out.println("        先把数据库起起来；或临时加 --wiki.memory.mode=file 读导出的 memory.yml");
+            System.out.println("        先把数据库起起来；或临时加 --wiki.memory.mode=file 读书目录下的 memory.yml");
             return WikiExitCode.VALIDATION_FAILED;
         }
 
         WorkbenchMemory memory = memoryStore.load();
-        Path wikiDir = props.wikiPath().resolve("characters");
+        Path wikiDir = book.paths().wiki().resolve("characters");
         Map<String, String> existingByTitle = existingTitles(wikiDir);
 
         EntryDraftBuilder.Result result = EntryDraftBuilder.build(
                 chapters, extractions, memory, existingByTitle, minChapters);
 
+        System.out.printf("书籍: %s（%s）%n", book.title(), book.code());
         System.out.printf("输入: %d 章 / %d 份抽取 / 判定 %d 人 + %d 关系  门槛: %d 章%s%n",
                 chapters.size(), extractions.size(),
                 memory.getPeople().size(), memory.getRelations().size(),
@@ -119,7 +133,7 @@ public class MergeCommand {
             }
             try {
                 if (exists) {
-                    backup(file, draft.id());
+                    backup(book, file, draft.id());
                 }
                 Files.createDirectories(wikiDir);
                 Files.writeString(file, render(draft), StandardCharsets.UTF_8);
@@ -258,8 +272,8 @@ public class MergeCommand {
         return null;
     }
 
-    private void backup(Path file, String id) throws IOException {
-        Path dir = props.contentPath().resolve("_review").resolve("merge-backup");
+    private void backup(BookEnv book, Path file, String id) throws IOException {
+        Path dir = book.paths().review().resolve("merge-backup");
         Files.createDirectories(dir);
         Files.copy(file, dir.resolve(id + ".md"), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
     }

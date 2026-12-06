@@ -3,6 +3,9 @@ package org.chobit.ficwiki.command;
 import org.chobit.ficwiki.ai.EntityExtractor;
 import org.chobit.ficwiki.ai.LocalResultStore;
 import org.chobit.ficwiki.ai.OllamaClient;
+import org.chobit.ficwiki.book.BookEnv;
+import org.chobit.ficwiki.book.BookException;
+import org.chobit.ficwiki.book.BookResolver;
 import org.chobit.ficwiki.cli.WikiExitCode;
 import org.chobit.ficwiki.content.ChapterLoader;
 import org.chobit.ficwiki.model.Chapter;
@@ -17,7 +20,7 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * extract：章节正文 → content/_ai/local/{id}.json。
+ * extract：章节正文 → {@code content/books/<code>/_ai/local/{id}.json}。
  *
  * <pre>
  * --chapter=c0001        只跑一章
@@ -41,20 +44,30 @@ public class ExtractCommand {
     private final LocalResultStore store;
     private final OllamaClient ollama;
     private final StudioSettingsStore settingsStore;
+    private final BookResolver resolver;
 
     public ExtractCommand(ChapterLoader chapterLoader,
                           EntityExtractor extractor,
                           LocalResultStore store,
                           OllamaClient ollama,
-                          StudioSettingsStore settingsStore) {
+                          StudioSettingsStore settingsStore,
+                          BookResolver resolver) {
         this.chapterLoader = chapterLoader;
         this.extractor = extractor;
         this.store = store;
         this.ollama = ollama;
         this.settingsStore = settingsStore;
+        this.resolver = resolver;
     }
 
     public int run(ApplicationArguments args) {
+        BookEnv book;
+        try {
+            book = resolver.forArgs(args);
+        } catch (BookException e) {
+            System.out.println("[ERROR] " + e.getMessage());
+            return WikiExitCode.USAGE_ERROR;
+        }
         ModelSettings settings = settingsStore.load();
         String baseUrl = settings.getBaseUrl();
         String model = option(args, "model", settings.getModel());
@@ -84,7 +97,7 @@ public class ExtractCommand {
 
         List<Chapter> targets;
         try {
-            targets = select(chapterLoader.loadAll(), args);
+            targets = select(chapterLoader.loadAll(book.paths()), args);
         } catch (RuntimeException e) {
             System.out.println("[ERROR] 读取章节失败: " + e.getMessage());
             return WikiExitCode.VALIDATION_FAILED;
@@ -94,6 +107,7 @@ public class ExtractCommand {
             return WikiExitCode.USAGE_ERROR;
         }
 
+        System.out.printf("书籍: %s（%s）%n", book.title(), book.code());
         System.out.printf("模型: %s (%s)  分块: %d 字  num_ctx: %d  num_predict: %d  目标: %d 章%n",
                 model, digest.isEmpty() ? "无 digest" : digest.substring(0, Math.min(12, digest.length())),
                 chunk, settings.getNumCtx(), cfg.budget(), targets.size());
@@ -110,7 +124,7 @@ public class ExtractCommand {
         long started = System.currentTimeMillis();
 
         for (Chapter chapter : targets) {
-            if (!force && store.isDone(chapter.id(), model)) {
+            if (!force && store.isDone(book.paths(), chapter.id(), model)) {
                 skipped++;
                 continue;
             }
@@ -133,7 +147,7 @@ public class ExtractCommand {
             }
 
             try {
-                store.save(extraction, digest);
+                store.save(book.paths(), extraction, digest);
             } catch (IOException e) {
                 System.out.println("[ERROR] 写入失败 " + chapter.id() + ": " + e.getMessage());
                 return WikiExitCode.RENDER_FAILED;
@@ -160,7 +174,7 @@ public class ExtractCommand {
         System.out.printf("%n完成: 新抽取 %d 章，跳过 %d 章，失败 %d 章%n", done, skipped, failed);
         System.out.printf("产出: %d 字正文，%d 条关系，丢弃无出处条目 %d%n", totalChars, totalRelations, totalDropped);
         System.out.printf("耗时: %d 分 %d 秒%n", total / 60, total % 60);
-        System.out.printf("结果目录: %s%n", store.localDir());
+        System.out.printf("结果目录: %s%n", store.localDir(book.paths()));
 
         return failed > 0 && done == 0 ? WikiExitCode.VALIDATION_FAILED : WikiExitCode.OK;
     }

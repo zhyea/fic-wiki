@@ -1,6 +1,5 @@
 package org.chobit.ficwiki.workbench;
 
-import org.chobit.ficwiki.config.WikiProperties;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -20,13 +19,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * 记忆存储的往返与容错。
  *
  * <p>这一层管的是「人工判定不能丢」：写进去要能读回来，文件坏了不能静默清零。
+ * 路径与书解耦之后，存储只认「一个 memory.yml 的绝对位置」，所以这里给个临时目录即可。
  */
 class FileMemoryStoreTest {
 
-    private static FileMemoryStore storeAt(Path contentDir) {
-        WikiProperties props = new WikiProperties(
-                contentDir.toString(), "dist", "/", false, true, null, null);
-        return new FileMemoryStore(props);
+    private static FileMemoryStore storeAt(Path bookDir) {
+        return new FileMemoryStore(bookDir.resolve("_review").resolve("memory.yml"));
     }
 
     @Test

@@ -12,25 +12,46 @@ spring:
   application:
     name: novel-wiki
 
-wiki:
-  # 内容与产物路径相对工作目录；模板与静态资源在 jar 内（classpath）
-  content-dir: content
-  dist-dir: dist
-  # 部署前缀：根路径用 "/"，GitHub Pages 项目页用 "/repo-name/"
-  base-url: "/"
-  # 正文是否渲染进 dist（《妖刀记》为在版出版物，默认 false）
-  publish-chapters: false
-  # 校验到 ERROR 级问题即中止构建
-  strict: true
-  # 人工判定存哪：db 入库（默认）/ file 只读写 content/_review/memory.yml
-  # CI 与离线构建用 file：构建机不该为了十几个判定去连数据库
-  memory:
-    mode: db
-    jdbc-url: jdbc:mysql://127.0.0.1:3306/fic_wiki?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&connectTimeout=3000
+  # MySQL/MariaDB：标准数据源配置，连接池与 DAO 都走 Spring + MyBatis 的既有装配
+  datasource:
+    # createDatabaseIfNotExist=true：库不存在时由驱动建，省掉手工 CREATE DATABASE
+    url: jdbc:mysql://127.0.0.1:3306/fic_wiki?createDatabaseIfNotExist=true&useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&connectTimeout=3000
     username: ${FIC_WIKI_DB_USERNAME:root}
     password: ${FIC_WIKI_DB_PASSWORD:}
-    # 库为空且 memory.yml 有判定时，首次启动自动迁一次（只迁一次）
+    hikari:
+      # check / build 不读记忆库：池子不预热、启动不校验，库没开也能起
+      minimum-idle: 0
+      maximum-pool-size: 4
+      initialization-fail-timeout: -1
+      connection-timeout: 3000
+  sql:
+    init:
+      # 建表脚本幂等（create table if not exists），每次启动执行一遍最省心
+      mode: always
+      # 库没开时不能让 check / build 起不来 —— 建表失败留给第一次真正查库时报
+      continue-on-error: true
+      schema-locations: classpath:db/schema.sql
+
+mybatis:
+  configuration:
+    # 库里的 updated_at / book_code 直接映射到驼峰字段
+    map-underscore-to-camel-case: true
+
+wiki:
+  # 内容根与产物根相对工作目录；每本书在 content/books/<code>/ 下自包含
+  content-dir: content
+  dist-dir: dist
+  # 人工判定存哪：db 入库（默认）/ file 只读写该书 _review/memory.yml
+  # CI 与离线构建用 file：构建机不该为了几十条判定去连数据库
+  memory:
+    mode: db
+    # 该书库里没有判定、而 _review/memory.yml 有时，自动迁一次
     auto-import: true
+  # 新书的默认生成配置（book.yml 里 build 段会覆盖它）
+  base-url: "/"
+  publish-chapters: false
+  strict: true
+  min-chapters: 2
   ollama:
     base-url: http://127.0.0.1:11434
     # 27b/30b 级别的权重（17~24GB）在 16GB 笔记本显卡上无法启动，

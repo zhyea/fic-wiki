@@ -50,11 +50,11 @@
                 th:attr="data-title=${c.displayTitle}">
                 <td class="c-label mono" th:text="${c.label}">第一折</td>
                 <td>
-                    <a th:href="@{'/chapters/' + ${c.id}}" th:text="${c.title}">寄魂妖刀四大剑门</a>
+                    <a th:href="@{'/chapters/' + ${c.id}(book=${book?.code()})}" th:text="${c.title}">寄魂妖刀四大剑门</a>
                 </td>
                 <td class="num muted" th:text="${c.wordsText}">14,195</td>
                 <td class="c-open">
-                    <a class="link-quiet" th:href="@{'/chapters/' + ${c.id}}" th:text="${c.id}">c0001</a>
+                    <a class="link-quiet" th:href="@{'/chapters/' + ${c.id}(book=${book?.code()})}" th:text="${c.id}">c0001</a>
                 </td>
             </tr>
             </tbody>

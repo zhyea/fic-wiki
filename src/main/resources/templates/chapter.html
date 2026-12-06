@@ -14,7 +14,7 @@
         </div>
         <ol class="side-list">
             <li th:each="s : ${siblings}" th:classappend="${s.id == chapter.id} ? 'on'">
-                <a th:href="@{'/chapters/' + ${s.id}}">
+                <a th:href="@{'/chapters/' + ${s.id}(book=${book?.code()})}">
                     <span class="mono" th:text="${s.label}">第一折</span>
                     <span th:text="${s.title}">折名</span>
                 </a>
@@ -38,11 +38,11 @@
         </div>
 
         <nav class="reader-nav">
-            <a th:if="${prev != null}" class="btn" th:href="@{'/chapters/' + ${prev.id}}">
+            <a th:if="${prev != null}" class="btn" th:href="@{'/chapters/' + ${prev.id}(book=${book?.code()})}">
                 ← <span th:text="${prev.label}">上一折</span>
             </a>
             <span th:if="${prev == null}" class="btn btn-disabled">已是第一折</span>
-            <a th:if="${next != null}" class="btn btn-primary" th:href="@{'/chapters/' + ${next.id}}">
+            <a th:if="${next != null}" class="btn btn-primary" th:href="@{'/chapters/' + ${next.id}(book=${book?.code()})}">
                 <span th:text="${next.label}">下一折</span> →
             </a>
             <span th:if="${next == null}" class="btn btn-disabled">已是最后一折</span>

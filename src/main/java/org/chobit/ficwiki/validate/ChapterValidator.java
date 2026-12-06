@@ -19,11 +19,25 @@ public final class ChapterValidator {
     private ChapterValidator() {
     }
 
+    /** 默认前缀：单书时代的叫法，测试与不关心路径的调用点用它。 */
+    public static final String DEFAULT_CHAPTERS = "content/chapters";
+
     public static List<Issue> validate(List<Chapter> chapters) {
+        return validate(chapters, DEFAULT_CHAPTERS);
+    }
+
+    /**
+     * @param dir 章节目录在提示里的写法（如 {@code content/books/yedaoji/chapters}）。
+     *            多书之后目录不再固定，硬编码会把问题指到错的路径上。
+     */
+    public static List<Issue> validate(List<Chapter> chapters, String dir) {
+        String prefix = dir == null || dir.isBlank()
+                ? DEFAULT_CHAPTERS
+                : dir.strip().replace('\\', '/');
         List<Issue> issues = new ArrayList<>();
 
         if (chapters.isEmpty()) {
-            issues.add(Issue.error("CH001", "content/chapters", 0, "未加载到任何章节，目录为空或文件名不是 *.md"));
+            issues.add(Issue.error("CH001", prefix, 0, "未加载到任何章节，目录为空或文件名不是 *.md"));
             return issues;
         }
 
@@ -31,7 +45,7 @@ public final class ChapterValidator {
         Set<Integer> orders = new HashSet<>();
 
         for (Chapter c : chapters) {
-            String file = "content/chapters/" + (blank(c.id()) ? "<无id>" : c.id()) + ".md";
+            String file = prefix + "/" + (blank(c.id()) ? "<无id>" : c.id()) + ".md";
 
             if (blank(c.id())) {
                 issues.add(Issue.error("CH002", file, 0, "id 为空"));
@@ -61,7 +75,7 @@ public final class ChapterValidator {
 
         for (int expected = 1; expected <= chapters.size(); expected++) {
             if (!orders.contains(expected)) {
-                issues.add(Issue.error("CH010", "content/chapters", 0, "order 不连续，缺少 " + expected));
+                issues.add(Issue.error("CH010", prefix, 0, "order 不连续，缺少 " + expected));
             }
         }
 

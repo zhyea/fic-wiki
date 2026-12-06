@@ -1,7 +1,14 @@
 package org.chobit.ficwiki.command;
 
+import org.chobit.ficwiki.book.BookCatalog;
+import org.chobit.ficwiki.book.BookEnv;
+import org.chobit.ficwiki.book.BookException;
+import org.chobit.ficwiki.book.BookMeta;
+import org.chobit.ficwiki.book.BookMetaLoader;
+import org.chobit.ficwiki.book.BookRef;
+import org.chobit.ficwiki.book.BookResolver;
+import org.chobit.ficwiki.book.BookService;
 import org.chobit.ficwiki.cli.WikiExitCode;
-import org.chobit.ficwiki.config.WikiProperties;
 import org.chobit.ficwiki.content.ChapterSplitter;
 import org.chobit.ficwiki.util.EncodingDetector;
 import org.chobit.ficwiki.util.Hashes;
@@ -18,20 +25,33 @@ import java.nio.file.Path;
 import java.util.List;
 
 /**
- * import：txt → content/chapters/cNNNN.md。
+ * import：txt → {@code content/books/<code>/chapters/cNNNN.md}。
  *
- * 只做无损清洗（去广告行/去卷完标记/压缩空行），
- * 不修错字 —— quote 字面校验依赖原文一致性，详见面方案 §7.0。
+ * <pre>
+ * --source=D:/zhy/x.txt   必填
+ * --book=yedaoji          指定书；不存在时按 --title 建一本
+ * --title=妖刀记          新书书名；缺省用 txt 文件名
+ * </pre>
+ *
+ * <p>只做无损清洗（去广告行/去卷完标记/压缩空行），不修错字 ——
+ * quote 字面校验依赖原文一致性（方案 §7.0）。
  */
 @Component
 public class ImportCommand {
 
     private static final Logger log = LoggerFactory.getLogger(ImportCommand.class);
 
-    private final WikiProperties props;
+    private final BookCatalog catalog;
+    private final BookService bookService;
+    private final BookMetaLoader metaLoader;
+    private final BookResolver resolver;
 
-    public ImportCommand(WikiProperties props) {
-        this.props = props;
+    public ImportCommand(BookCatalog catalog, BookService bookService,
+                         BookMetaLoader metaLoader, BookResolver resolver) {
+        this.catalog = catalog;
+        this.bookService = bookService;
+        this.metaLoader = metaLoader;
+        this.resolver = resolver;
     }
 
     public int run(ApplicationArguments args) {
@@ -49,8 +69,9 @@ public class ImportCommand {
         boolean force = args.containsOption("force");
 
         try {
+            BookEnv book = resolveOrCreate(args, source);
             Charset charset = EncodingDetector.detect(source);
-            log.info("编码探测: {}", charset.name());
+            log.info("书: {}（{}）  编码: {}", book.code(), book.title(), charset.name());
 
             String text = Files.readString(source, charset);
             log.info("读取完成: {} 字符", text.length());
@@ -62,7 +83,7 @@ public class ImportCommand {
             log.info("剔除卷首简介 {} 行、广告行 {} 行，舍弃前言 {} 行",
                     result.droppedIntroLines(), result.droppedAdLines(), result.droppedLeadingLines());
 
-            Files.createDirectories(props.chaptersPath());
+            Files.createDirectories(book.paths().chapters());
 
             int written = 0;
             int skipped = 0;
@@ -71,7 +92,7 @@ public class ImportCommand {
             for (int i = 0; i < chapters.size(); i++) {
                 ChapterSplitter.RawChapter ch = chapters.get(i);
                 String id = String.format("c%04d", i + 1);
-                Path target = props.chaptersPath().resolve(id + ".md");
+                Path target = book.paths().chapters().resolve(id + ".md");
                 totalWords += ch.wordCount();
 
                 if (Files.exists(target) && !force) {
@@ -82,12 +103,15 @@ public class ImportCommand {
                 written++;
             }
 
-            ensureNovelMeta();
+            rememberSource(book, source);
 
             log.info("写入 {} 个文件，跳过 {} 个已存在文件（--force 可覆盖）", written, skipped);
             log.info("总字数: {}", totalWords);
             return WikiExitCode.OK;
 
+        } catch (BookException e) {
+            log.error("{}", e.getMessage());
+            return WikiExitCode.USAGE_ERROR;
         } catch (IOException e) {
             log.error("导入失败: {}", e.getMessage(), e);
             return WikiExitCode.RENDER_FAILED;
@@ -95,6 +119,34 @@ public class ImportCommand {
             log.error("导入失败: {}", e.getMessage());
             return WikiExitCode.VALIDATION_FAILED;
         }
+    }
+
+    /** 指定了 --book 但不存在时，按 --title 或 txt 文件名建书；没指定则走默认书规则。 */
+    private BookEnv resolveOrCreate(ApplicationArguments args, Path source) throws IOException {
+        String code = args.containsOption(BookResolver.PARAM)
+                ? args.getOptionValues(BookResolver.PARAM).get(0) : null;
+        if (code != null && !code.isBlank() && catalog.find(BookService.normalize(code)).isEmpty()) {
+            String title = args.containsOption("title")
+                    ? args.getOptionValues("title").get(0) : baseName(source);
+            BookRef created = bookService.create(code, title, "");
+            log.info("新建书籍: {}（{}）", created.code(), created.title());
+        }
+        return resolver.forArgs(args);
+    }
+
+    /** 把 txt 路径记进 book.yml，下次重导不用翻命令行历史。 */
+    private void rememberSource(BookEnv book, Path source) throws IOException {
+        BookMeta meta = book.meta();
+        BookMeta updated = new BookMeta(meta.code(), meta.title(), meta.author(), meta.summary(),
+                meta.status(), source.toAbsolutePath().toString().replace('\\', '/'),
+                meta.volumes(), meta.build());
+        metaLoader.save(book.paths(), updated);
+    }
+
+    private static String baseName(Path source) {
+        String name = source.getFileName().toString();
+        int dot = name.lastIndexOf('.');
+        return dot > 0 ? name.substring(0, dot) : name;
     }
 
     private String render(String id, int order, ChapterSplitter.RawChapter ch) {
@@ -110,22 +162,6 @@ public class ImportCommand {
         sb.append("---\n\n");
         sb.append(ch.body()).append('\n');
         return sb.toString();
-    }
-
-    private void ensureNovelMeta() throws IOException {
-        Path meta = props.contentPath().resolve("novel.yml");
-        if (Files.exists(meta)) {
-            return;
-        }
-        String yaml = """
-                title: "妖刀记"
-                author: "默默猴"
-                summary: ""
-                publishChapters: false
-                volumes: []
-                """;
-        Files.writeString(meta, yaml, StandardCharsets.UTF_8);
-        log.info("已生成 {}", meta);
     }
 
     private static String quote(String value) {

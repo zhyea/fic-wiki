@@ -55,7 +55,7 @@
             <div class="chart-bars">
                 <a th:each="bar : ${dashboard.bars}"
                    class="bar"
-                   th:href="@{'/chapters/' + ${bar.chapterId}}"
+                   th:href="@{'/chapters/' + ${bar.chapterId}(book=${book?.code()})}"
                    th:style="'height:' + ${bar.heightPercent} + '%'"
                    th:title="${bar.title} + ' · ' + ${bar.wordsText} + ' 字'"></a>
             </div>

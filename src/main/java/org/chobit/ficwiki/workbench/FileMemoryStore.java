@@ -4,7 +4,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
 import com.fasterxml.jackson.dataformat.yaml.YAMLGenerator;
-import org.chobit.ficwiki.config.WikiProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -19,7 +18,7 @@ import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
 
 /**
- * 记忆的文件实现：{@code content/_review/memory.yml}。
+ * 记忆的文件实现：{@code content/books/<code>/_review/memory.yml}。
  *
  * <p>两种身份：{@code wiki.memory.mode=file} 时它就是权威副本（离线 / CI 用）；
  * 入库模式下它退化成<b>迁移来源与导出快照</b> —— 权威副本在数据库，
@@ -45,24 +44,25 @@ public class FileMemoryStore implements MemoryRepository {
             #   db（默认）  权威副本在数据库；本文件是迁移来源 / 导出快照。
             #               手改之后要跑 memory --op=import --force 才生效。
             #   file        本文件就是权威副本，直接编辑、刷新即生效。
+            # 每本书各一份：content/books/<code>/_review/memory.yml
             # people:    keep 保留 / drop 忽略 / alias 归并到 alias-of
             # relations: confirm 确认 / reject 否决，键为 from|to|kind
             # chapters:  reviewed 标记这章已人工过目
             """;
 
-    private final WikiProperties props;
+    private final Path memoryFile;
     private final ReentrantLock lock = new ReentrantLock();
     private final ObjectMapper yaml = new ObjectMapper(YAMLFactory.builder()
             .disable(YAMLGenerator.Feature.WRITE_DOC_START_MARKER)
             .build());
 
-    public FileMemoryStore(WikiProperties props) {
-        this.props = props;
+    public FileMemoryStore(Path memoryFile) {
+        this.memoryFile = memoryFile;
         this.yaml.enable(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS);
     }
 
     public Path file() {
-        return props.contentPath().resolve("_review").resolve("memory.yml");
+        return memoryFile;
     }
 
     @Override

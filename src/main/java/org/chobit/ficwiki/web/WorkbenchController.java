@@ -1,6 +1,9 @@
 package org.chobit.ficwiki.web;
 
+import jakarta.servlet.http.HttpServletRequest;
+import org.chobit.ficwiki.book.BookEnv;
 import org.chobit.ficwiki.workbench.MemoryRepository;
+import org.chobit.ficwiki.workbench.MemoryStoreFactory;
 import org.chobit.ficwiki.workbench.WorkbenchService;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -16,36 +19,48 @@ import java.nio.charset.StandardCharsets;
 /**
  * 工作台：Spring Boot 服务端渲染，表单提交 + 重定向（PRG）。
  *
- * <p>刻意不用前端 SPA + JSON 接口那一套：这是本地审稿工具，页面数据就是 content/ 的
- * 当前快照，服务端一次渲染完最直观，也不需要为一个筛选框引一个前端框架。
+ * <p>刻意不用前端 SPA + JSON 接口那一套：这是本地审稿工具，页面数据就是 {@code content/books/<code>}
+ * 的当前快照，服务端一次渲染完最直观，也不需要为一个筛选框引一个前端框架。
  *
- * <p>写操作一律 POST → 302 回原列表（带回原有筛选参数），刷新页面不会重复提交。
- * 记忆与配置都落本地文件：记忆在 {@code content/_review/memory.yml}，配置在
- * {@code config/studio.yml}（设置页复用 /settings）。
+ * <p><b>一切按书</b>：每个页面先由 {@link CurrentBook} 定出当前书（{@code ?book=} &gt; Cookie &gt; 第一本），
+ * 记忆再从 {@link MemoryStoreFactory} 按书取。写操作也一样 —— 表单里带隐藏的 {@code book}，
+ * 一旦落到别的书上就是错数据，所以宁可在没有书时直接回总览，也不猜。
+ *
+ * <p>写操作一律 POST → 302 回原列表（带回原有筛选参数与书），刷新页面不会重复提交。
  */
 @Controller
 public class WorkbenchController {
 
     private final WorkbenchService service;
-    private final MemoryRepository memoryStore;
+    private final MemoryStoreFactory memoryStores;
+    private final CurrentBook currentBook;
 
-    public WorkbenchController(WorkbenchService service, MemoryRepository memoryStore) {
+    public WorkbenchController(WorkbenchService service,
+                               MemoryStoreFactory memoryStores,
+                               CurrentBook currentBook) {
         this.service = service;
-        this.memoryStore = memoryStore;
+        this.memoryStores = memoryStores;
+        this.currentBook = currentBook;
     }
 
     // ---------------------------------------------------------------- 页面
 
     @GetMapping("/workbench")
-    public String overview(Model model) {
-        WorkbenchService.Snapshot snapshot = service.snapshot();
+    public String overview(HttpServletRequest request, Model model) {
         model.addAttribute("active", "workbench");
         model.addAttribute("pageTitle", "工作台");
         model.addAttribute("tab", "overview");
+        BookEnv book = currentBook.resolve(request);
+        if (book == null) {
+            return "workbench/overview";
+        }
+        WorkbenchService.Snapshot snapshot = service.snapshot(book);
+        MemoryRepository memory = memoryStores.forBook(book);
         model.addAttribute("stats", snapshot.stats());
         model.addAttribute("settings", service.settingsView());
-        model.addAttribute("memoryPath", memoryStore.describe());
-        model.addAttribute("memoryExists", memoryStore.exists());
+        model.addAttribute("memoryPath", memory.describe());
+        model.addAttribute("memoryExists", memory.exists());
+        model.addAttribute("bookBuild", book.build());
         return "workbench/overview";
     }
 
@@ -53,8 +68,12 @@ public class WorkbenchController {
     public String chapters(@RequestParam(name = "volume", required = false) String volume,
                            @RequestParam(name = "status", required = false) String status,
                            @RequestParam(name = "q", required = false) String q,
-                           Model model) {
-        WorkbenchService.Snapshot snapshot = service.snapshot();
+                           HttpServletRequest request, Model model) {
+        BookEnv book = currentBook.resolve(request);
+        if (book == null) {
+            return "redirect:/workbench";
+        }
+        WorkbenchService.Snapshot snapshot = service.snapshot(book);
         String v = orDefault(volume, "all");
         String s = orDefault(status, "all");
         String query = orDefault(q, "");
@@ -67,15 +86,19 @@ public class WorkbenchController {
         model.addAttribute("volume", v);
         model.addAttribute("status", s);
         model.addAttribute("q", query);
-        model.addAttribute("back", backUrl("/workbench/chapters", v, s, query));
+        model.addAttribute("back", backUrl("/workbench/chapters", book, v, s, query));
         return "workbench/chapters";
     }
 
     @GetMapping("/workbench/people")
     public String people(@RequestParam(name = "filter", required = false) String filter,
                          @RequestParam(name = "q", required = false) String q,
-                         Model model) {
-        WorkbenchService.Snapshot snapshot = service.snapshot();
+                         HttpServletRequest request, Model model) {
+        BookEnv book = currentBook.resolve(request);
+        if (book == null) {
+            return "redirect:/workbench";
+        }
+        WorkbenchService.Snapshot snapshot = service.snapshot(book);
         String f = orDefault(filter, "active");
         String query = orDefault(q, "");
         model.addAttribute("active", "workbench");
@@ -86,15 +109,19 @@ public class WorkbenchController {
         model.addAttribute("stats", snapshot.stats());
         model.addAttribute("filter", f);
         model.addAttribute("q", query);
-        model.addAttribute("back", backUrl("/workbench/people", f, null, query));
+        model.addAttribute("back", backUrl("/workbench/people", book, f, null, query));
         return "workbench/people";
     }
 
     @GetMapping("/workbench/relations")
     public String relations(@RequestParam(name = "kind", required = false) String kind,
                             @RequestParam(name = "decision", required = false) String decision,
-                            Model model) {
-        WorkbenchService.Snapshot snapshot = service.snapshot();
+                            HttpServletRequest request, Model model) {
+        BookEnv book = currentBook.resolve(request);
+        if (book == null) {
+            return "redirect:/workbench";
+        }
+        WorkbenchService.Snapshot snapshot = service.snapshot(book);
         String k = orDefault(kind, "all");
         String d = orDefault(decision, "active");
         model.addAttribute("active", "workbench");
@@ -105,7 +132,7 @@ public class WorkbenchController {
         model.addAttribute("stats", snapshot.stats());
         model.addAttribute("kind", k);
         model.addAttribute("decision", d);
-        model.addAttribute("back", backUrl("/workbench/relations", k, d, null));
+        model.addAttribute("back", backUrl("/workbench/relations", book, k, d, null));
         return "workbench/relations";
     }
 
@@ -116,9 +143,11 @@ public class WorkbenchController {
                                @RequestParam(defaultValue = "") String decision,
                                @RequestParam(name = "aliasOf", defaultValue = "") String aliasOf,
                                @RequestParam(defaultValue = "") String note,
-                               @RequestParam(name = "back", defaultValue = "/workbench/people") String back) {
+                               @RequestParam(name = "back", defaultValue = "/workbench/people") String back,
+                               HttpServletRequest request) {
+        MemoryRepository memory = memoryStores.forBook(currentBook.resolve(request));
         try {
-            memoryStore.update(m -> m.decidePerson(name, decision, aliasOf, note));
+            memory.update(m -> m.decidePerson(name, decision, aliasOf, note));
         } catch (IllegalArgumentException | IOException e) {
             return redirect(back, "error", e.getMessage());
         }
@@ -129,9 +158,11 @@ public class WorkbenchController {
     public String decideRelation(@RequestParam String key,
                                  @RequestParam(defaultValue = "") String decision,
                                  @RequestParam(defaultValue = "") String note,
-                                 @RequestParam(name = "back", defaultValue = "/workbench/relations") String back) {
+                                 @RequestParam(name = "back", defaultValue = "/workbench/relations") String back,
+                                 HttpServletRequest request) {
+        MemoryRepository memory = memoryStores.forBook(currentBook.resolve(request));
         try {
-            memoryStore.update(m -> m.decideRelation(key, decision, note));
+            memory.update(m -> m.decideRelation(key, decision, note));
         } catch (IllegalArgumentException | IOException e) {
             return redirect(back, "error", e.getMessage());
         }
@@ -142,9 +173,11 @@ public class WorkbenchController {
     public String reviewChapter(@RequestParam String id,
                                 @RequestParam(defaultValue = "false") boolean reviewed,
                                 @RequestParam(defaultValue = "") String note,
-                                @RequestParam(name = "back", defaultValue = "/workbench/chapters") String back) {
+                                @RequestParam(name = "back", defaultValue = "/workbench/chapters") String back,
+                                HttpServletRequest request) {
+        MemoryRepository memory = memoryStores.forBook(currentBook.resolve(request));
         try {
-            memoryStore.update(m -> m.reviewChapter(id, reviewed, note));
+            memory.update(m -> m.reviewChapter(id, reviewed, note));
         } catch (IOException e) {
             return redirect(back, "error", "写记忆失败: " + e.getMessage());
         }
@@ -181,8 +214,12 @@ public class WorkbenchController {
                 + URLEncoder.encode(message, StandardCharsets.UTF_8);
     }
 
-    static String backUrl(String path, String first, String second, String query) {
+    /** 回跳串：书在最前，保证筛选后的链接不会跳到别的书上。 */
+    static String backUrl(String path, BookEnv book, String first, String second, String query) {
         UriComponentsBuilder builder = UriComponentsBuilder.fromPath(path);
+        if (book != null) {
+            builder.queryParam(org.chobit.ficwiki.book.BookResolver.PARAM, book.code());
+        }
         if (first != null && !first.isBlank()) {
             builder.queryParam(firstParam(path), first);
         }

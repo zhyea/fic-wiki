@@ -1,12 +1,13 @@
 package org.chobit.ficwiki.web;
 
+import jakarta.servlet.http.HttpServletRequest;
+import org.chobit.ficwiki.book.BookEnv;
+import org.chobit.ficwiki.book.BookMeta;
 import org.chobit.ficwiki.config.WikiProperties;
 import org.chobit.ficwiki.content.ChapterLoader;
 import org.chobit.ficwiki.content.ContentException;
-import org.chobit.ficwiki.content.NovelMetaLoader;
 import org.chobit.ficwiki.model.Chapter;
 import org.chobit.ficwiki.model.Entity;
-import org.chobit.ficwiki.model.NovelMeta;
 import org.chobit.ficwiki.settings.ModelSettings;
 import org.chobit.ficwiki.settings.StudioSettingsStore;
 import org.chobit.ficwiki.util.Hashes;
@@ -21,7 +22,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -32,40 +32,46 @@ import java.util.Map;
  * studio 只读浏览台：总览看板、章节列表与阅读、卷结构、关系图。
  *
  * <p>只在 {@code --spring.profiles.active=studio} 下由内嵌容器暴露，绑定 127.0.0.1。
- * 数据全部实时读 content/，不缓存 —— 本地工具，正确性优先于吞吐。
+ * 数据全部实时读 {@code content/books/<code>}，不缓存 —— 本地工具，正确性优先于吞吐。
+ *
+ * <p>每页都从 {@link CurrentBook} 取当前书；没有书时统一回工作台的空态页（那里有建书入口），
+ * 而不是在/这里抛 {@code 500}。
  */
 @Controller
 public class StudioController {
 
     private final ChapterLoader chapterLoader;
-    private final NovelMetaLoader novelMetaLoader;
     private final EntityCatalogLoader entityCatalogLoader;
     private final StudioSettingsStore settingsStore;
+    private final CurrentBook currentBook;
     private final WikiProperties props;
 
     public StudioController(ChapterLoader chapterLoader,
-                            NovelMetaLoader novelMetaLoader,
                             EntityCatalogLoader entityCatalogLoader,
                             StudioSettingsStore settingsStore,
+                            CurrentBook currentBook,
                             WikiProperties props) {
         this.chapterLoader = chapterLoader;
-        this.novelMetaLoader = novelMetaLoader;
         this.entityCatalogLoader = entityCatalogLoader;
         this.settingsStore = settingsStore;
+        this.currentBook = currentBook;
         this.props = props;
     }
 
     // ---------------------------------------------------------------- 总览
 
     @GetMapping({"/", "/dashboard"})
-    public String dashboard(Model model) {
-        NovelMeta meta = novelMetaLoader.load();
+    public String dashboard(HttpServletRequest request, Model model) {
+        BookEnv book = currentBook.resolve(request);
+        if (book == null) {
+            return "redirect:/workbench";
+        }
         ModelSettings settings = settingsStore.load();
 
         List<Chapter> chapters = List.of();
         String error = null;
         try {
-            chapters = chapterLoader.loadAll();
+            chapters = chapterLoader.loadAll(book.paths());
         } catch (ContentException e) {
             error = e.getMessage();
         }
@@ -84,10 +90,7 @@ public class StudioController {
                     Math.max(1.5, c.words() * 100.0 / maxWords), (i + 1) % 10 == 0));
         }
 
-        Map<Integer, String> volumeTitles = new LinkedHashMap<>();
-        for (NovelMeta.Volume v : meta.volumes()) {
-            volumeTitles.put(v.index(), v.title());
-        }
+        Map<Integer, String> volumeTitles = volumeTitles(book.meta());
         List<StudioViews.Volume> volumes = groupVolumes(chapters, volumeTitles, totalWords);
 
         StudioViews.Chapter longest = chapters.stream()
@@ -103,14 +106,16 @@ public class StudioController {
             }
         }
 
-        EntityCatalog catalog = entityCatalogLoader.load();
+        EntityCatalog catalog = entityCatalogLoader.load(book.paths());
 
         model.addAttribute("active", "dashboard");
         model.addAttribute("dashboard", new StudioViews.Dashboard(
-                meta.title(), meta.author(), meta.summary(), chapterCount, totalWords, volumes.size(),
+                book.title(), book.meta().author(), book.meta().summary(),
+                chapterCount, totalWords, volumes.size(),
                 avgWords, hashWarnings, catalog.entities().size(), longest, shortest, volumes, bars,
                 settings.getModel(), settings.getBaseUrl(), settings.getNumCtx(),
-                catalog.entities().size() > 0 || Files.isDirectory(props.wikiPath()), error));
+                catalog.entities().size() > 0 || java.nio.file.Files.isDirectory(book.paths().wiki()),
+                error));
         model.addAttribute("pageTitle", "总览");
         return "dashboard";
     }
@@ -118,31 +123,31 @@ public class StudioController {
     // ---------------------------------------------------------------- 章节
 
     @GetMapping("/chapters")
-    public String chapters(Model model) {
-        NovelMeta meta = novelMetaLoader.load();
+    public String chapters(HttpServletRequest request, Model model) {
+        BookEnv book = currentBook.resolve(request);
+        if (book == null) {
+            return "redirect:/workbench";
+        }
         List<Chapter> chapters;
         try {
-            chapters = chapterLoader.loadAll();
+            chapters = chapterLoader.loadAll(book.paths());
         } catch (ContentException e) {
             model.addAttribute("active", "chapters");
             model.addAttribute("pageTitle", "章节");
             model.addAttribute("error", e.getMessage());
             model.addAttribute("volumes", List.of());
-            model.addAttribute("novelTitle", meta.title());
+            model.addAttribute("novelTitle", book.title());
             model.addAttribute("totalWordsText", "0");
             model.addAttribute("chapterCount", 0);
             return "chapters";
         }
 
-        Map<Integer, String> volumeTitles = new LinkedHashMap<>();
-        for (NovelMeta.Volume v : meta.volumes()) {
-            volumeTitles.put(v.index(), v.title());
-        }
+        Map<Integer, String> volumeTitles = volumeTitles(book.meta());
         long totalWords = chapters.stream().mapToLong(Chapter::words).sum();
 
         model.addAttribute("active", "chapters");
         model.addAttribute("pageTitle", "章节");
-        model.addAttribute("novelTitle", meta.title());
+        model.addAttribute("novelTitle", book.title());
         model.addAttribute("volumes", groupVolumes(chapters, volumeTitles, totalWords));
         model.addAttribute("chapterCount", chapters.size());
         model.addAttribute("totalWordsText", String.format("%,d", totalWords));
@@ -150,11 +155,14 @@ public class StudioController {
     }
 
     @GetMapping("/chapters/{id}")
-    public String chapter(@PathVariable String id, Model model) {
-        NovelMeta meta = novelMetaLoader.load();
+    public String chapter(@PathVariable String id, HttpServletRequest request, Model model) {
+        BookEnv book = currentBook.resolve(request);
+        if (book == null) {
+            return "redirect:/workbench";
+        }
         List<Chapter> chapters;
         try {
-            chapters = chapterLoader.loadAll();
+            chapters = chapterLoader.loadAll(book.paths());
         } catch (ContentException e) {
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, e.getMessage());
         }
@@ -171,10 +179,7 @@ public class StudioController {
         }
 
         Chapter current = chapters.get(idx);
-        Map<Integer, String> volumeTitles = new LinkedHashMap<>();
-        for (NovelMeta.Volume v : meta.volumes()) {
-            volumeTitles.put(v.index(), v.title());
-        }
+        Map<Integer, String> volumeTitles = volumeTitles(book.meta());
 
         List<StudioViews.Chapter> siblings = chapters.stream()
                 .filter(c -> c.volume() == current.volume())
@@ -183,7 +188,7 @@ public class StudioController {
 
         model.addAttribute("active", "chapters");
         model.addAttribute("pageTitle", current.displayTitle());
-        model.addAttribute("novelTitle", meta.title());
+        model.addAttribute("novelTitle", book.title());
         model.addAttribute("chapter", new StudioViews.Chapter(
                 current.id(), current.label(), current.title(), current.displayTitle(),
                 current.order(), current.volume(), current.words(), paragraphs(current.body())));
@@ -197,29 +202,29 @@ public class StudioController {
     // ---------------------------------------------------------------- 卷结构
 
     @GetMapping("/volumes")
-    public String volumes(Model model) {
-        NovelMeta meta = novelMetaLoader.load();
+    public String volumes(HttpServletRequest request, Model model) {
+        BookEnv book = currentBook.resolve(request);
+        if (book == null) {
+            return "redirect:/workbench";
+        }
         List<Chapter> chapters;
         try {
-            chapters = chapterLoader.loadAll();
+            chapters = chapterLoader.loadAll(book.paths());
         } catch (ContentException e) {
             model.addAttribute("active", "volumes");
             model.addAttribute("pageTitle", "卷结构");
             model.addAttribute("error", e.getMessage());
             model.addAttribute("volumes", List.of());
-            model.addAttribute("novelTitle", meta.title());
+            model.addAttribute("novelTitle", book.title());
             return "volumes";
         }
 
-        Map<Integer, String> volumeTitles = new LinkedHashMap<>();
-        for (NovelMeta.Volume v : meta.volumes()) {
-            volumeTitles.put(v.index(), v.title());
-        }
+        Map<Integer, String> volumeTitles = volumeTitles(book.meta());
         long totalWords = chapters.stream().mapToLong(Chapter::words).sum();
 
         model.addAttribute("active", "volumes");
         model.addAttribute("pageTitle", "卷结构");
-        model.addAttribute("novelTitle", meta.title());
+        model.addAttribute("novelTitle", book.title());
         model.addAttribute("volumes", groupVolumes(chapters, volumeTitles, totalWords));
         model.addAttribute("totalWordsText", String.format("%,d", totalWords));
         model.addAttribute("chapterCount", chapters.size());
@@ -229,9 +234,12 @@ public class StudioController {
     // ---------------------------------------------------------------- 关系图
 
     @GetMapping("/graph")
-    public String graph(Model model) {
-        EntityCatalog catalog = entityCatalogLoader.load();
-        NovelMeta meta = novelMetaLoader.load();
+    public String graph(HttpServletRequest request, Model model) {
+        BookEnv book = currentBook.resolve(request);
+        if (book == null) {
+            return "redirect:/workbench";
+        }
+        EntityCatalog catalog = entityCatalogLoader.load(book.paths());
 
         List<StudioViews.EntityRow> rows = new ArrayList<>();
         for (Entity e : catalog.entities()) {
@@ -246,33 +254,44 @@ public class StudioController {
 
         model.addAttribute("active", "graph");
         model.addAttribute("pageTitle", "关系图");
-        model.addAttribute("novelTitle", meta.title());
+        model.addAttribute("novelTitle", book.title());
         model.addAttribute("entities", rows);
         model.addAttribute("errors", catalog.errors());
-        model.addAttribute("wikiPath", props.contentPath().relativize(props.wikiPath()).toString()
+        model.addAttribute("wikiPath", props.contentRoot().relativize(book.paths().wiki()).toString()
                 .replace('\\', '/'));
         return "graph";
     }
 
     @GetMapping("/graph/{id}")
-    public String ego(@PathVariable String id, Model model) {
-        EntityCatalog catalog = entityCatalogLoader.load();
+    public String ego(@PathVariable String id, HttpServletRequest request, Model model) {
+        BookEnv book = currentBook.resolve(request);
+        if (book == null) {
+            return "redirect:/workbench";
+        }
+        EntityCatalog catalog = entityCatalogLoader.load(book.paths());
         Entity center = catalog.byId().get(id);
         if (center == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "词条不存在: " + id);
         }
-        NovelMeta meta = novelMetaLoader.load();
         EgoGraphBuilder.EgoLayout layout = EgoGraphBuilder.build(center, catalog);
 
         model.addAttribute("active", "graph");
         model.addAttribute("pageTitle", center.title() + " 的关系");
-        model.addAttribute("novelTitle", meta.title());
+        model.addAttribute("novelTitle", book.title());
         model.addAttribute("ego", layout);
         model.addAttribute("errors", catalog.errors());
         return "ego";
     }
 
     // ---------------------------------------------------------------- 工具
+
+    static Map<Integer, String> volumeTitles(BookMeta meta) {
+        Map<Integer, String> titles = new LinkedHashMap<>();
+        for (BookMeta.Volume v : meta.volumes()) {
+            titles.put(v.index(), v.title());
+        }
+        return titles;
+    }
 
     static StudioViews.Chapter toRow(Chapter c) {
         return new StudioViews.Chapter(c.id(), c.label(), c.title(), c.displayTitle(),

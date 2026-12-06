@@ -44,7 +44,7 @@
         <div class="lane">
             <a th:each="c : ${v.chapters}"
                class="lane-block"
-               th:href="@{'/chapters/' + ${c.id}}"
+               th:href="@{'/chapters/' + ${c.id}(book=${book?.code()})}"
                th:style="'flex-grow:' + ${c.words}"
                th:title="${c.displayTitle} + ' · ' + ${c.wordsText} + ' 字'"></a>
         </div>

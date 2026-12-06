@@ -1,11 +1,9 @@
 package org.chobit.ficwiki.build;
 
-import org.chobit.ficwiki.config.WikiProperties;
 import org.chobit.ficwiki.content.ChapterLoader;
-import org.chobit.ficwiki.content.NovelMetaLoader;
 import org.chobit.ficwiki.model.Chapter;
 import org.chobit.ficwiki.model.Entity;
-import org.chobit.ficwiki.model.NovelMeta;
+import org.chobit.ficwiki.book.BookEnv;
 import org.chobit.ficwiki.model.Relation;
 import org.chobit.ficwiki.wiki.EntityCatalog;
 import org.chobit.ficwiki.wiki.EntityCatalogLoader;
@@ -51,21 +49,15 @@ public class SiteBuilder {
     /** [[c0001]] 或 [[c0001|第一折]]。 */
     private static final Pattern WIKI_LINK = Pattern.compile("\\[\\[([^\\[\\]|]+)(?:\\|([^\\[\\]]*))?]]");
 
-    private final WikiProperties props;
     private final ChapterLoader chapterLoader;
-    private final NovelMetaLoader metaLoader;
     private final EntityCatalogLoader catalogLoader;
     private final ApplicationContext appContext;
     private final SpringTemplateEngine engine;
 
-    public SiteBuilder(WikiProperties props,
-                       ChapterLoader chapterLoader,
-                       NovelMetaLoader metaLoader,
+    public SiteBuilder(ChapterLoader chapterLoader,
                        EntityCatalogLoader catalogLoader,
                        ApplicationContext appContext) {
-        this.props = props;
         this.chapterLoader = chapterLoader;
-        this.metaLoader = metaLoader;
         this.catalogLoader = catalogLoader;
         this.appContext = appContext;
 
@@ -84,14 +76,16 @@ public class SiteBuilder {
     public record Result(int entities, int chapters, int pages, int relations) {
     }
 
-    public Result build() throws IOException {
-        List<Chapter> chapters = chapterLoader.loadAll();
-        EntityCatalog catalog = catalogLoader.load();
-        NovelMeta meta = metaLoader.load();
-        Path dist = props.distPath();
+    public Result build(BookEnv book) throws IOException {
+        List<Chapter> chapters = chapterLoader.loadAll(book.paths());
+        EntityCatalog catalog = catalogLoader.load(book.paths());
+        String title = book.meta().title();
+        String author = book.meta().author();
+        Path dist = book.paths().dist();
         // 相对路径优先：Cloudflare 根目录能用，file:// 直开也能用。
-        // 只有显式配了非根 baseUrl（如 /repo/）才切成绝对路径。
-        String absBase = absoluteBase(props.baseUrl());
+        // 只有该书的 base-url 配了非根前缀（如 /repo/）才切成绝对路径。
+        String absBase = absoluteBase(book.build().baseUrl());
+        boolean publishChapters = book.build().publishChapters();
 
         if (!catalog.errors().isEmpty()) {
             throw new IOException("词条解析失败 " + catalog.errors().size() + " 个，先跑 check: " + catalog.errors().get(0));
@@ -108,11 +102,11 @@ public class SiteBuilder {
 
         clean(dist);
         int pages = 0;
-        final boolean pubChapters = publishedChapters(meta);
+        final boolean pubChapters = publishChapters;
 
         // 首页（与 dist/index.html 同级，前缀为空）
         final String homeBase = prefix(absBase, 0);
-        Context index = baseContext(meta, homeBase, "总览");
+        Context index = baseContext(title, author, homeBase, "总览");
         index.setVariable("entities", catalog.entities().stream()
                 .sorted(Comparator.comparingInt((Entity e) -> -catalog.degree(e.id()))
                         .thenComparing(e -> e.title() == null ? "" : e.title()))
@@ -120,14 +114,14 @@ public class SiteBuilder {
                 .toList());
         index.setVariable("chapterCount", chapters.size());
         index.setVariable("totalWords", chapters.stream().mapToLong(Chapter::words).sum());
-        index.setVariable("publishChapters", publishedChapters(meta));
+        index.setVariable("publishChapters", publishChapters);
         write(dist.resolve("index.html"), "index", index);
         pages++;
 
         // 词条页
         for (Entity e : catalog.entities()) {
             String base = prefix(absBase, 3);
-            Context ctx = baseContext(meta, base, e.title());
+            Context ctx = baseContext(title, author, base, e.title());
             ctx.setVariable("entity", e);
             ctx.setVariable("aliasesText", String.join("、", e.aliases()));
             ctx.setVariable("intro", entryBody(linkify(e.body(), base, chapterById, entityById, pubChapters)));
@@ -147,13 +141,13 @@ public class SiteBuilder {
 
         // 章节页（默认不发：版权与平台 AUP）
         int chapterPages = 0;
-        if (publishedChapters(meta)) {
+        if (publishChapters) {
             List<Chapter> ordered = new ArrayList<>(chapters);
             ordered.sort(Comparator.comparingInt(Chapter::order));
             for (int i = 0; i < ordered.size(); i++) {
                 Chapter c = ordered.get(i);
                 String base = prefix(absBase, 2);
-                Context ctx = baseContext(meta, base, c.displayTitle());
+                Context ctx = baseContext(title, author, base, c.displayTitle());
                 ctx.setVariable("chapter", c);
                 ctx.setVariable("paragraphs", paragraphize(linkify(c.body(), base, chapterById, entityById, pubChapters)));
                 ctx.setVariable("prev", i > 0 ? ordered.get(i - 1) : null);
@@ -260,10 +254,10 @@ public class SiteBuilder {
 
     // ---------------------------------------------------------------- 渲染辅助
 
-    private Context baseContext(NovelMeta meta, String base, String pageTitle) {
+    private Context baseContext(String title, String author, String base, String pageTitle) {
         Context ctx = new Context(Locale.SIMPLIFIED_CHINESE);
-        ctx.setVariable("novelTitle", meta == null || meta.title() == null ? "小说 wiki" : meta.title());
-        ctx.setVariable("author", meta == null || meta.author() == null ? "" : meta.author());
+        ctx.setVariable("novelTitle", title == null || title.isBlank() ? "小说 wiki" : title);
+        ctx.setVariable("author", author == null ? "" : author);
         ctx.setVariable("pageTitle", pageTitle);
         ctx.setVariable("base", base);
         return ctx;
@@ -288,13 +282,6 @@ public class SiteBuilder {
                 }
             }
         }
-    }
-
-    private boolean publishedChapters(NovelMeta meta) {
-        if (meta != null && meta.publishChapters() != null) {
-            return meta.publishChapters();
-        }
-        return props.publishChapters();
     }
 
     /** 相对/绝对两态：null 表示用相对路径；非 null 是补全斜杠后的绝对前缀。 */

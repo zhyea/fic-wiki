@@ -16,10 +16,13 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * studio 配置的读写。
+ * studio 模型配置的读写（<b>全局，不按书</b>）。
  *
  * <p>落盘位置固定在项目根的 {@code config/studio.yml}：jar 内的 application.yml 无法回写，
  * 因此页面保存的值单独存一份覆盖层。读取时以 {@code wiki.ollama} 为默认值，文件存在则整体覆盖。
+ *
+ * <p>为什么模型是全局的、发布配置按书：模型属于「这台机器上装了什么」，换书不变；
+ * 发布前缀、是否渲染正文这些是「这本书怎么发」，各自写在 {@code book.yml} 里。
  */
 @Component
 public class StudioSettingsStore {
@@ -35,9 +38,7 @@ public class StudioSettingsStore {
 
     /** 覆盖层文件：{@code <项目根>/config/studio.yml}。 */
     public Path file() {
-        Path content = props.contentPath();
-        Path root = content.getParent() == null ? Path.of("").toAbsolutePath() : content.getParent();
-        return root.resolve("config").resolve("studio.yml");
+        return props.projectRoot().resolve("config").resolve("studio.yml");
     }
 
     public boolean exists() {
